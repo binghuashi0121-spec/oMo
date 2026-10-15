@@ -1,6 +1,8 @@
+const { parsePosition } = require('../../utils/vehiclePosition');
+const { convertGcj02ToWgs84 } = require('../../utils/vehicleControl');
 const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
 const VEHICLE_UGV_ID = 'AB101';
-const VEHICLE_POLL_INTERVAL_MS = 5000;
+const VEHICLE_POLL_INTERVAL_MS = 1000;
 const VEHICLE_POLL_MAX_BACKOFF_MS = 30000;
 const REALTIME_ERROR_LOG_WINDOW_MS = 15000;
 const VEHICLE_REPORT_STALE_MS = 60 * 1000;
@@ -121,14 +123,9 @@ function parseVehicleRealtimeStatus(raw, fallback = {}) {
 
   const statusInfo = getStatusInfo(payload);
   const latestStatus = getLatestStatus(payload);
-  const latitude = toFiniteNumber(payload.lat ?? payload.latitude ?? statusInfo.latitude ?? latestStatus.latitude);
-  const longitude = toFiniteNumber(payload.lng ?? payload.longitude ?? statusInfo.longitude ?? latestStatus.longitude);
-  const speed = toFiniteNumber(statusInfo.speed ?? latestStatus.speed ?? payload.speed) ?? 0;
-  const timestamp = Number(statusInfo.timestamp ?? latestStatus.timestamp ?? payload.updatedAt ?? Date.now());
-
-  if (latitude === null || longitude === null) {
-    return null;
-  }
+  const position = parsePosition(raw);
+  if (!position) return null;
+  const { latitude, longitude, speed, timestamp } = position;
 
   return {
     latitude,
@@ -280,7 +277,31 @@ Page({
     return {};
   },
   onLoad() {
+    const app = getApp();
+    this.setData({ simulationAvailable: Boolean(app?.globalData?.cloudEnvId === 'omo-platform-staging-d5a30d0fd8f' && app?.globalData?.envVersion !== 'release') });
     this.getUserLocation();
+  },
+
+  async prepareSimulation() {
+    if (this._preparingSimulation || !this.data.simulationAvailable) return;
+    this._preparingSimulation = true;
+    wx.showLoading({ title: '准备模拟车辆', mask: true });
+    try {
+      const point = await new Promise((resolve, reject) => wx.getLocation({ type: 'gcj02', success: resolve, fail: reject }));
+      const result = await callBridge({ path: '/simulation/prepare', method: 'POST', data: { latitude: point.latitude, longitude: point.longitude } });
+      if (!isBridgeSuccess(result)) throw new Error(result.msg || '准备失败');
+      const wgs84 = convertGcj02ToWgs84(point.latitude, point.longitude);
+      wx.setStorageSync('lastPickupLocation', { latitude: point.latitude, longitude: point.longitude, wgs84Latitude: wgs84.latitude, wgs84Longitude: wgs84.longitude });
+      wx.setStorageSync('lastPickupLocationName', '手机附近模拟上车点');
+      this.setData({ mapLatitude: point.latitude, mapLongitude: point.longitude, trackedUgvID: 'OMO_SIM_0001' });
+      this.loadVehicles(point.latitude, point.longitude);
+      wx.showToast({ title: '模拟车辆已就绪', icon: 'success' });
+    } catch (error) {
+      wx.showModal({ title: '模拟联调', content: error.message || error.errMsg || '请登录并开启定位权限后重试', showCancel: false });
+    } finally {
+      this._preparingSimulation = false;
+      wx.hideLoading();
+    }
   },
 
   getUserLocation() {
@@ -499,6 +520,7 @@ Page({
   },
 
   stopVehicleStatusPolling() {
+    this._positionEpoch = (this._positionEpoch || 0) + 1;
     this._vehiclePollingActive = false;
     if (this._vehicleStatusTimer) {
       clearTimeout(this._vehicleStatusTimer);
@@ -533,16 +555,21 @@ Page({
       return;
     }
 
+    const epoch = this._positionEpoch || 0;
     this._vehicleStatusRequesting = true;
 
+    const ownsTrackedVehicle = this.data.suspendedTrip?.ugvID === this.data.trackedUgvID;
     callBridge({
-      path: '/vehicleStatus',
+      path: ownsTrackedVehicle ? '/vehicleStatus' : '/vehicles/available',
       method: 'GET',
       data: {
         ugvID: this.data.trackedUgvID
       }
     }).then((result) => {
-      const payload = result && result.data ? result.data : result;
+      if (!this._vehiclePollingActive || epoch !== (this._positionEpoch || 0)) return;
+      if (!isBridgeSuccess(result)) throw new Error(result.msg || "定位暂不可用");
+      const payload = ownsTrackedVehicle ? result.data
+        : (Array.isArray(result.data) ? result.data.find(vehicle => vehicle.ugvID === this.data.trackedUgvID) : null);
       if (!isFreshVehicleDoc(payload)) {
         throw new Error('vehicle status stale');
       }
@@ -550,10 +577,15 @@ Page({
       if (!vehicle || !isFreshVehicleTimestamp(Number(vehicle.timestamp))) {
         throw new Error('vehicle status stale');
       }
+      if (vehicle.timestamp < (this._lastPositionTimestamp || 0)) return;
+      this._lastPositionTimestamp = vehicle.timestamp;
+      this.setData({ positionStatusText: '车辆位置已更新' });
       this.applyRealtimeVehicleStatus(vehicle);
       this._vehicleStatusConsecutiveTimeouts = 0;
       this._vehicleStatusBackoffMs = VEHICLE_POLL_INTERVAL_MS;
     }).catch((err) => {
+      if (epoch !== (this._positionEpoch || 0)) return;
+      this.setData({ positionStatusText: '定位暂不可用，请检查网络' });
       const isTimeout = this.isVehicleStatusTimeoutError(err);
       if (isTimeout) {
         this._vehicleStatusConsecutiveTimeouts = Number(this._vehicleStatusConsecutiveTimeouts || 0) + 1;
@@ -575,6 +607,7 @@ Page({
       // Keep the last known marker on transient/auth failures. This endpoint
       // is ownership-bound and must not clear a vehicle from the map.
     }).finally(() => {
+      if (epoch !== (this._positionEpoch || 0)) return;
       this._vehicleStatusRequesting = false;
       this.scheduleNextVehicleStatusPoll(this._vehicleStatusBackoffMs || VEHICLE_POLL_INTERVAL_MS);
     });

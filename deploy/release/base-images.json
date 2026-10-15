@@ -1,0 +1,16 @@
+{
+  "verifiedAt": "2026-10-15",
+  "source": "Docker Registry v2 manifest response; image layers not downloaded",
+  "images": {
+    "22-alpine": {
+      "digest": "sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402",
+      "registry": "registry-1.docker.io/library/node",
+      "manifestMediaType": "application/vnd.oci.image.index.v1+json"
+    },
+    "22-bookworm-slim": {
+      "digest": "sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392",
+      "registry": "registry-1.docker.io/library/node",
+      "manifestMediaType": "application/vnd.oci.image.index.v1+json"
+    }
+  }
+}

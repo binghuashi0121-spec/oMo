@@ -19,6 +19,7 @@ exports.main = async (event) => {
     const result = await db.runTransaction(async (transaction) => {
       const tripRes = await transaction.collection('trips').doc(tripId).get();
       const trip = tripRes.data;
+    if (trip?.paymentProvider === 'wechat') return { code: 'PAYMENT_USE_BRIDGE', msg: '真实支付订单请通过 Bridge 统一处理' };
 
       if (!trip) {
         await transaction.rollback('trip_not_found');
@@ -55,6 +56,7 @@ exports.main = async (event) => {
       return { skipped: false };
     });
 
+    if (result?.code === 'PAYMENT_USE_BRIDGE') return result;
     if (result && result.skipped) {
       return { code: 0, msg: 'trip already finished' };
     }

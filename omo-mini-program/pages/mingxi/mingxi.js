@@ -1,3 +1,4 @@
+const { refundDisplay } = require('../../utils/refundDisplay');
 const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
 
 function getSafeNumber(value, fallback = 0) {
@@ -40,33 +41,9 @@ function formatDuration(startTime, endTime) {
   return `${minutes}分钟`;
 }
 
-function buildRefundTimeText(settlement) {
-  if (!settlement) {
-    return '-';
-  }
-
-  const refundAmount = getSafeNumber(settlement.refundAmount, 0);
-  if (refundAmount <= 0) {
-    return '无需退款';
-  }
-
-  if (settlement.refundTime) {
-    return formatDateTime(settlement.refundTime);
-  }
-
-  if (settlement.refundedAt) {
-    return formatDateTime(settlement.refundedAt);
-  }
-
-  if (settlement.settlementStatus === 'refunded' || settlement.settlementStatus === 'completed') {
-    return formatDateTime(settlement.updateTime || settlement.createTime);
-  }
-
-  if (settlement.updateTime || settlement.createTime) {
-    return formatDateTime(settlement.updateTime || settlement.createTime);
-  }
-
-  return '处理中';
+function buildRefundTimeText(settlement, trip) {
+  const refund = refundDisplay(settlement, trip);
+  return refund.time ? formatDateTime(refund.time) : refund.label;
 }
 
 Page({
@@ -113,6 +90,7 @@ Page({
         return;
       }
 
+      const paymentDisplay = refundDisplay(settlement, trip);
       const displayTrip = {
         ...trip,
         displayVehicleId: trip.ugvID || trip.vehicleId || '-',
@@ -120,11 +98,13 @@ Page({
         orderStatusText: trip.status === 'completed' ? '已完成' : (trip.status || '未知'),
         depositText: settlement ? formatMoney(settlement.depositAmount) : '200.00元',
         estimatedCostText: formatMoney(trip.cost),
-        paidCostText: formatMoney(trip.cost),
-        formattedPaymentTime: formatDateTime((settlement && settlement.createTime) || trip.endTime || trip.updateTime),
+        paidCostText: paymentDisplay.real ? formatMoney((settlement.payerDepositAmountFen ?? settlement.depositAmountFen ?? 0) / 100) : '演示，无真实收款',
+        transactionIdText: paymentDisplay.transactionId,
+        paymentLabel: paymentDisplay.real ? '实收押金' : '演示支付',
+        formattedPaymentTime: paymentDisplay.real ? '请在微信账单查看' : '演示（未付款）',
         formattedStartTime: formatDateTime(trip.startTime),
         formattedEndTime: formatDateTime(trip.endTime),
-        refundTimeText: buildRefundTimeText(settlement),
+        refundTimeText: buildRefundTimeText(settlement, trip),
         formattedDuration: formatDuration(trip.startTime, trip.endTime)
       };
 

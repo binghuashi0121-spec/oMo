@@ -34,6 +34,7 @@ exports.main = async (event, context) => {
     }
 
     const runtime = runtimeDoc.data;
+    if (runtime?.paymentProvider === 'wechat') return { code: 'PAYMENT_USE_BRIDGE', msg: '真实支付订单请通过 Bridge 统一处理' };
     if (!runtime) {
       return { code: 1002, msg: '过程记录不存在' };
     }

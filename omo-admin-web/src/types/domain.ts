@@ -84,13 +84,23 @@ export interface Settlement {
   originalAmountCents: number;
   adjustmentAmountCents: number;
   effectiveAmountCents: number;
-  paymentStatus: 'demo_paid' | 'demo_pending' | 'demo_refunded';
+  paymentStatus: 'demo_paid' | 'demo_pending' | 'demo_refunded' | 'paid' | 'pending_payment';
+  paymentProvider?: 'wechat' | 'demo';
+  paymentId?: string;
+  transactionId?: string;
+  refundStatus?: string;
   settledAt: string;
   adjustments?: FinancialAdjustment[];
   isDemo?: boolean;
 }
 
 export interface FinanceSummary {
+  cash?: {
+    receivedFen: number; refundedFen: number; pendingRefundFen: number; netReceivedFen: number; issueCount: number; paymentCount: number;
+    reconciliationStatus: string; truncated: boolean;
+    records: Array<{ paymentId: string; tripId: string; outTradeNo: string; transactionId: string; amountFen: number; status: string; refundStatus: string;
+      refunds: Array<{ refundNo: string; wechatRefundId: string; amountFen: number; status: string }> }>;
+  };
   originalAmountCents: number;
   adjustmentAmountCents: number;
   effectiveAmountCents: number;

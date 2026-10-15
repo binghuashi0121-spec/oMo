@@ -1,3 +1,4 @@
+import { summarizeCash } from '../domain/payment-cash';
 import { BadRequestException, Inject, Injectable, NotFoundException, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as cloudbase from '@cloudbase/node-sdk';
@@ -130,15 +131,23 @@ export class RepositoryService implements OnModuleInit {
   private normalizeSettlement(doc: DocumentRecord): Settlement {
     const original = this.cents(doc);
     const rawPaymentStatus = String(doc.paymentStatus || doc.payStatus || '').toLowerCase();
-    const paymentStatus: Settlement['paymentStatus'] = rawPaymentStatus === 'demo_pending' || rawPaymentStatus === 'pending' || rawPaymentStatus === 'unpaid'
+    const real = doc.paymentProvider === 'wechat' && Boolean(doc.paymentId) && !rawPaymentStatus.startsWith('demo_');
+    const paymentStatus: Settlement['paymentStatus'] = real ? (rawPaymentStatus === 'paid' ? 'paid' : 'pending_payment') : rawPaymentStatus === 'demo_pending' || rawPaymentStatus === 'pending' || rawPaymentStatus === 'unpaid'
       ? 'demo_pending'
       : rawPaymentStatus === 'demo_refunded' || rawPaymentStatus === 'refunded'
         ? 'demo_refunded'
         : 'demo_paid';
-    return { id: String(doc._id || doc.id || doc.settlementId), scenicAreaId: doc.scenicAreaId || 'tianmashan', orderId: String(doc.orderId || doc.tripId || ''), orderNo: String(doc.orderNo || doc.tripNo || doc.orderId || doc.tripId || ''), originalAmountCents: original, adjustmentAmountCents: 0, effectiveAmountCents: original, paymentStatus, settledAt: toIso(doc.settledAt || doc.endTime || doc.createdAt || doc.createTime), isDemo: Boolean(doc.isDemo) };
+    return { id: String(doc._id || doc.id || doc.settlementId), scenicAreaId: doc.scenicAreaId || 'tianmashan', orderId: String(doc.orderId || doc.tripId || ''), orderNo: String(doc.orderNo || doc.tripNo || doc.orderId || doc.tripId || ''), originalAmountCents: original, adjustmentAmountCents: 0, effectiveAmountCents: original, paymentStatus, settledAt: toIso(doc.settledAt || doc.endTime || doc.createdAt || doc.createTime), isDemo: !real, paymentProvider: real ? 'wechat' : 'demo', paymentId: real ? doc.paymentId : undefined, transactionId: real ? doc.transactionId : undefined, refundStatus: real ? doc.refundStatus : undefined };
   }
   private async allSettlements(): Promise<Settlement[]> { const raw = this.isCloudbase() ? (await this.all('trip_settlements')).map((doc) => this.normalizeSettlement(doc)) : structuredClone(this.settlements); const adjustments = await this.allAdjustments(); return raw.map((item) => { const own = adjustments.filter((adjustment) => adjustment.settlementId === item.id); const effective = computeEffectiveAmount(item.originalAmountCents, own); return { ...item, adjustments: own, adjustmentAmountCents: effective - item.originalAmountCents, effectiveAmountCents: effective }; }); }
   async listSettlements(input: { scenicAreaId?: string; keyword?: string; page: number; pageSize: number }): Promise<PageResult<Settlement>> { if (input.scenicAreaId && input.scenicAreaId !== 'all') await this.requireScenic(input.scenicAreaId); let rows = await this.allSettlements(); if (input.scenicAreaId && input.scenicAreaId !== 'all') rows = rows.filter((item) => item.scenicAreaId === input.scenicAreaId); if (input.keyword) rows = rows.filter((item) => item.orderNo.toLowerCase().includes(input.keyword!.toLowerCase())); rows.sort((a,b) => b.settledAt.localeCompare(a.settledAt)); const start = (input.page - 1) * input.pageSize; return { items: rows.slice(start, start + input.pageSize), total: rows.length, page: input.page, pageSize: input.pageSize }; }
+  async paymentCash(scopedArea?: string) {
+    if (!this.isCloudbase()) return summarizeCash([], []);
+    // Missing collections are a deployment error, not evidence of zero real money.
+    const [allPayments, allRefunds] = await Promise.all([this.all('payment_orders', 10001), this.all('payment_refunds', 10001)]);
+    const scope = (rows: DocumentRecord[]) => rows.filter(row => !scopedArea || scopedArea === 'all' || row.scenicAreaId === scopedArea);
+    return summarizeCash(scope(allPayments) as any, scope(allRefunds) as any, allPayments.length > 10000 || allRefunds.length > 10000);
+  }
   async findSettlement(id: string) { return (await this.allSettlements()).find((item) => item.id === id) || null; }
   async findAdjustmentByIdempotency(idempotencyKey: string) { return (await this.allAdjustments()).find((item) => item.idempotencyKey === idempotencyKey) || null; }
   async appendAdjustmentInvariant(value: Omit<Adjustment, 'id'>): Promise<{ adjustment: Adjustment; beforeAmountCents: number; afterAmountCents: number; duplicate: boolean }> {

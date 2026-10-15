@@ -1,0 +1,116 @@
+{
+  "notes": "Additive specification only. No live provisioning executed. Deny client reads/writes; backend SDK only. Never migrate demo_paid into real cash.",
+  "collections": [
+    {
+      "name": "payment_orders",
+      "clientPermissions": {
+        "read": false,
+        "write": false
+      },
+      "indexes": [
+        {
+          "name": "out_trade_no_unique",
+          "keys": {
+            "outTradeNo": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "status_retry",
+          "keys": {
+            "status": 1,
+            "nextAttemptAt": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "owner_created",
+          "keys": {
+            "openid": 1,
+            "createdAt": -1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "payment_refunds",
+      "clientPermissions": {
+        "read": false,
+        "write": false
+      },
+      "indexes": [
+        {
+          "name": "out_refund_no_unique",
+          "keys": {
+            "outRefundNo": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "status_retry",
+          "keys": {
+            "status": 1,
+            "nextAttemptAt": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "payment_refunds",
+          "keys": {
+            "paymentId": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "payment_customer_locks",
+      "clientPermissions": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "payment_transactions",
+      "clientPermissions": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "payment_command_claims",
+      "clientPermissions": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
+    },
+    {
+      "name": "trip_meter_samples",
+      "clientPermissions": {
+        "read": false,
+        "write": false
+      },
+      "indexes": [
+        {
+          "name": "runtime_sequence_unique",
+          "keys": {
+            "runtimeId": 1,
+            "sequence": 1
+          },
+          "unique": true
+        }
+      ]
+    }
+  ],
+  "existingCollections": [
+    "trips",
+    "trip_runtime",
+    "trip_settlements",
+    "vehicles"
+  ],
+  "existingCollectionPolicy": "All financial/ownership/rental state mutations must be backend-only; audit existing client database permissions before opening payment. Preserve historical data."
+}

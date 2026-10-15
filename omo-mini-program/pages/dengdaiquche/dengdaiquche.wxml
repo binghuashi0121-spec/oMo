@@ -28,6 +28,7 @@
           polyline="{{combinedPolyline}}"
           show-location="true"
         ></map>
+        <view wx:if="{{positionStatusText}}" style="position:absolute;left:16rpx;top:16rpx;background:rgba(255,255,255,.94);padding:8rpx 16rpx;border-radius:10rpx;font-size:22rpx;color:#555;pointer-events:none;">{{positionStatusText}}</view>
       </view>
     </view>
   </view>

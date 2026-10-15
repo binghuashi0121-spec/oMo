@@ -1,3 +1,5 @@
+const { isSimulationVehicle } = require('../../utils/simulationContext');
+const { createPaymentFlow, canEnterTrip, paymentStatusText } = require('../../utils/paymentFlow');
 const { buildModeCommand } = require('../../utils/vehicleControl');
 const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
 const { commandFailureFeedback } = require('../../utils/bridgeCommandFeedback');
@@ -30,7 +32,9 @@ function getStoredTripInfo() {
 Page({
   data: {
     deposit: '200.00',
-    ugvID: ''
+    ugvID: '',
+    paymentMessage: '',
+    isSimulation: false
   },
 
   onLoad(options) {
@@ -40,7 +44,7 @@ Page({
       : '';
 
     if (shibinghuaUgvID) {
-      this.setData({ ugvID: shibinghuaUgvID });
+      this.setData({ ugvID: shibinghuaUgvID, isSimulation: isSimulationVehicle(shibinghuaUgvID) });
     }
   },
 
@@ -49,6 +53,7 @@ Page({
   },
 
   onClick() {
+    if (!isSimulationVehicle(this.data.ugvID)) return this.payRealDeposit();
     if (this._unlockSubmitting) return;
 
     this._unlockSubmitting = true;
@@ -63,6 +68,43 @@ Page({
         wx.showToast({ title: '参数错误：无车辆信息', icon: 'none' });
       }
     }, 1000);
+  },
+
+  paymentFlow() {
+    if (!this._paymentFlow) this._paymentFlow = createPaymentFlow({ callBridge,
+      requestPayment: args => new Promise((resolve, reject) => wx.requestPayment({ ...args, success: resolve, fail: reject }))
+    });
+    return this._paymentFlow;
+  },
+
+  async onShow() {
+    if (!this.data.ugvID || isSimulationVehicle(this.data.ugvID) || this._payBusy) return;
+    try {
+      const payment = await this.paymentFlow().recover();
+      if (!payment) return;
+      this.setData({ paymentMessage: paymentStatusText(payment) });
+      if (canEnterTrip(payment)) this.enterExistingTrip(payment.trip);
+    } catch (error) { this.setData({ paymentMessage: error.message || '支付状态待查询' }); }
+  },
+
+  async payRealDeposit() {
+    if (this._payBusy) return;
+    this._payBusy = true;
+    wx.showLoading({ title: '确认支付状态', mask: true });
+    try {
+      const payment = await this.paymentFlow().pay(this.data.ugvID);
+      this.setData({ paymentMessage: paymentStatusText(payment) });
+      if (canEnterTrip(payment)) {
+        const trip = payment.trip;
+        wx.setStorageSync('currentTripInfo', { ...trip, tripStatus: trip.status, vehicleId: trip.ugvID });
+        if (trip.status === 'active') this.enterExistingTrip(trip);
+        else this.sendVehicleCommand(trip.ugvID, 'ugvSetMode', buildModeCommand(trip.ugvID, 3), (success, result) => {
+          if (success) this.openWaitingTrip(trip);
+          else this.handleVehicleCommandFailure(result, trip);
+        });
+      }
+    } catch (error) { wx.showModal({ title: '支付状态', content: error.message || '网络异常，请重新查询', showCancel: false }); }
+    finally { wx.hideLoading(); this._payBusy = false; }
   },
 
   enterExistingTrip(trip) {
@@ -212,7 +254,7 @@ Page({
             return;
           }
           wx.removeStorageSync('currentTripInfo');
-          wx.showToast({ title: '测试订单已取消', icon: 'success' });
+          wx.showToast({ title: isSimulationVehicle(trip.ugvID) ? '测试订单已取消' : '已申请取消退款', icon: 'success' });
           setTimeout(() => wx.reLaunch({ url: '/pages/shouye2/shouye2' }), 800);
         }).catch((error) => {
           wx.hideLoading();
@@ -287,7 +329,16 @@ Page({
     }
   },
 
-  onClick_1() {
-    wx.navigateBack();
+  async onClick_1() {
+    if (this._payBusy) return;
+    if (isSimulationVehicle(this.data.ugvID)) { wx.navigateBack(); return; }
+    this._payBusy = true;
+    try {
+      const payment = await this.paymentFlow().cancel();
+      if (payment) wx.showModal({ title: '取消结果', content: paymentStatusText(payment), showCancel: false });
+      if (!payment || payment.status === 'closed') wx.navigateBack();
+      else this.setData({ paymentMessage: paymentStatusText(payment) });
+    } catch (error) { wx.showModal({ title: '状态待确认', content: error.message || '请稍后重试', showCancel: false }); }
+    finally { this._payBusy = false; }
   }
 });

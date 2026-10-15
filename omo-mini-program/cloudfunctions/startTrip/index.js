@@ -18,6 +18,7 @@ exports.main = async (event) => {
   try {
     const tripRes = await db.collection('trips').doc(tripId).get();
     const trip = tripRes.data;
+    if (trip?.paymentProvider === 'wechat') return { code: 'PAYMENT_USE_BRIDGE', msg: '真实支付订单请通过 Bridge 统一处理' };
 
     if (!trip) {
       return { code: 1002, msg: '行程不存在' };

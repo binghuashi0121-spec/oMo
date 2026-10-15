@@ -45,12 +45,12 @@
             <text class="font_5">{{trip.estimatedCostText}}</text>
           </view>
           <view class="oMo-flex-row oMo-justify-between">
-            <text class="font_4">实付费用</text>
+            <text class="font_4">{{trip.paymentLabel}}</text>
             <text class="font_5">{{trip.paidCostText}}</text>
           </view>
           <view class="oMo-flex-row oMo-justify-between">
             <text class="font_4 text_17">支付流水号</text>
-            <text class="font_5 text_18">{{trip.settleId || trip._id}}</text>
+            <text class="font_5 text_18">{{trip.transactionIdText}}</text>
           </view>
           <view class="oMo-flex-row oMo-justify-between">
             <text class="font_4 text_1">订单编号</text>

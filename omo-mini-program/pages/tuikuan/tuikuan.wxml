@@ -1,5 +1,5 @@
 <view class="oMo-flex-col oMo-relative page">
-  <text class="oMo-self-end text">已退款：</text>
+  <text class="oMo-self-end text">{{refundStatusText}}</text>
   <view class="oMo-flex-col oMo-self-stretch group_2">
     <view class="oMo-flex-col map-snapshot-card">
       <view class="oMo-flex-row map-snapshot-header">
@@ -43,7 +43,7 @@
           <text class="font_2 text_6">{{totalFee}}元</text>
         </view>
         <view class="oMo-flex-row oMo-justify-between">
-          <text class="font">实付费用</text>
+          <text class="font">行程结算费用</text>
           <text class="font_2 text_7">{{totalFee}}元</text>
         </view>
         <view class="oMo-flex-row oMo-justify-between">

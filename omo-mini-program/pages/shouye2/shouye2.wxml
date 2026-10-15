@@ -1,4 +1,7 @@
 <view class="oMo-flex-col oMo-justify-start oMo-relative page {{showLoginMask ? 'blurred' : ''}}" bindtap="onFirstTapAnywhere">
+  <view wx:if="{{simulationAvailable}}" style="position:fixed;top:240rpx;left:36rpx;z-index:20;background:#fff4e8;border-radius:16rpx;padding:16rpx;" catchtap="prepareSimulation">
+    <text>准备模拟车辆 · 测试环境</text>
+  </view>
   <view class="section">
     <image class="top-logo" src="../../pictures/shouye/oMo_logo.png" mode="widthFix" />
     <!-- <image class="section-bg" src="../../pictures/shouye/background.png" mode="aspectFill" /> -->
@@ -15,6 +18,7 @@
           bindtap="onMapTap"
           show-location="true"
         ></map>
+        <view wx:if="{{positionStatusText}}" style="position:absolute;left:16rpx;top:16rpx;background:rgba(255,255,255,.94);padding:8rpx 16rpx;border-radius:10rpx;font-size:22rpx;color:#555;pointer-events:none;">{{positionStatusText}}</view>
         <view wx:if="{{selectedCar}}" class="car-status-panel">
           <view class="car-status-row">
             <text class="car-status-label">车型</text>

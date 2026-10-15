@@ -1,4 +1,6 @@
-const VEHICLE_POLL_INTERVAL_MS = 5000;
+const { isSimulationVehicle, simulationPickup } = require('../../utils/simulationContext');
+const { parsePosition } = require('../../utils/vehiclePosition');
+const VEHICLE_POLL_INTERVAL_MS = 1000;
 const PLAN_REFRESH_INTERVAL_MS = 30000;
 const AUTO_ENTER_RADIUS_METERS = 8;
 const WAIT_TIMEOUT_MS = 5 * 60 * 1000;
@@ -146,15 +148,21 @@ Page({
   },
 
   onUnload() {
+    this._positionEpoch = (this._positionEpoch || 0) + 1;
+    this._positionHidden = true;
     this.clearAllTimers();
   },
 
   onHide() {
+    this._positionEpoch = (this._positionEpoch || 0) + 1;
+    this._positionHidden = true;
+    this._vehicleStatusRequesting = false;
     this.stopMoveHeartbeat();
     this.stopVehiclePolling();
   },
 
   onShow() {
+    this._positionHidden = false;
     if (this._tripValidationRedirecting || !this._pageBootstrapped) {
       return;
     }
@@ -477,6 +485,7 @@ Page({
   },
 
   ensureAutoDrivingStarted() {
+    if (isSimulationVehicle(this.data.trackedUgvID) && !this._simulationPickupReady) return;
     if (
       this._autoDrivingStarted ||
       this._autoDrivingStarting ||
@@ -516,6 +525,19 @@ Page({
         this.setData({ statusText: '已发送路径规划请求，等待车辆响应...' });
       });
     });
+  },
+
+  applySimulationPickup(result) {
+    if (!isSimulationVehicle(this.data.trackedUgvID)) return;
+    const pickup = simulationPickup(result);
+    if (!pickup || this._simulationPickupReady) return;
+    this._simulationPickupReady = true;
+    this.setData({ pickupName: '模拟上车点', pickupLat: pickup.gcj02.latitude,
+      pickupLng: pickup.gcj02.longitude, pickupWgs84Lat: pickup.wgs84.latitude,
+      pickupWgs84Lng: pickup.wgs84.longitude,
+      pickupCoordinateText: formatCoordinateText(pickup.gcj02.latitude, pickup.gcj02.longitude) });
+    this.initMapCenter();
+    this.ensureAutoDrivingStarted();
   },
 
   activateVehicleControl() {
@@ -672,28 +694,10 @@ Page({
     const status = payload.statusInfo || {};
     const nested = payload.latestPayload && payload.latestPayload.payload ? payload.latestPayload.payload : {};
 
-    const latitude = Number(
-      status.latitude ??
-      nested.latitude ??
-      payload.latitude ??
-      payload.lat
-    );
-    const longitude = Number(
-      status.longitude ??
-      nested.longitude ??
-      payload.longitude ??
-      payload.lng
-    );
-    const speed = Number(status.speed ?? nested.speed ?? payload.speed ?? 0);
-    const timestamp = Number(
-      status.timestamp ??
-      nested.timestamp ??
-      payload.lastReportAt ??
-      payload.updatedAt ??
-      Date.now()
-    );
+    const position = parsePosition(raw, Date.now(), this._lastPositionTimestamp || 0);
+    if (!position) return null;
+    const { latitude, longitude, speed, timestamp } = position;
 
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
     return { latitude, longitude, speed, timestamp };
   },
 
@@ -828,6 +832,8 @@ Page({
     if (!this.data.trackedUgvID) return;
     if (this._vehicleStatusRequesting) return;
 
+    if (this._positionHidden) return;
+    const epoch = this._positionEpoch || 0;
     this._vehicleStatusRequesting = true;
 
     callBridge({
@@ -837,11 +843,17 @@ Page({
         ugvID: this.data.trackedUgvID
       }
     }).then((result) => {
+        if (this._positionHidden || epoch !== (this._positionEpoch || 0)) return;
+        if (!isBridgeSuccess(result)) throw new Error(result.msg || "定位暂不可用");
+        this.applySimulationPickup(result);
         const latestResponse = this.parseVehicleResponse(result);
         this.applyVehicleResponse(latestResponse);
 
         const vehicle = this.parseVehicleStatus(result);
         if (!vehicle) return;
+        if (vehicle.timestamp === this._lastPositionTimestamp) return;
+        this._lastPositionTimestamp = vehicle.timestamp;
+        this.setData({ positionStatusText: '车辆位置已更新' });
 
         const actualPoints = (this.data.actualPolyline[0] && this.data.actualPolyline[0].points) || [];
         const nextPoints = actualPoints.concat({
@@ -873,9 +885,11 @@ Page({
         this.buildInitialMarkers(vehicle);
         this.tryAutoEnterTrip(distanceMeters);
       }).catch((err) => {
+        if (this._positionHidden || epoch !== (this._positionEpoch || 0)) return;
+        this.setData({ positionStatusText: '定位暂不可用，请检查网络' });
         console.warn('[Realtime] fetch vehicle status failed', err);
       }).finally(() => {
-        this._vehicleStatusRequesting = false;
+        if (epoch === (this._positionEpoch || 0)) this._vehicleStatusRequesting = false;
       });
   },
 

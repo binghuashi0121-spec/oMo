@@ -11,7 +11,7 @@
       <text class="text_2">应预付：</text>
       <view class="oMo-flex-col oMo-justify-start group_3 pos">
         <view class="oMo-flex-col section">
-          <text class="oMo-self-end text_3">￥200</text>
+          <text class="oMo-self-end text_3">￥{{deposit}}</text>
           <text class="oMo-self-start text_4 mt-19">智能漫游车</text>
         </view>
         <image
@@ -21,8 +21,10 @@
       </view>
     </view>
     <view class="oMo-flex-col group_4 oMo-mt-94">
+      <text wx:if="{{!isSimulation}}">押金200元，单次费用最高200元；结束退差额。取消叫车或无法用车全额退回。</text>
+      <text>{{paymentMessage}}</text>
       <view class="oMo-flex-col oMo-justify-start oMo-items-center text-wrapper" bind:tap="onClick">
-        <text class="font text_5">支付</text>
+        <text class="font text_5">{{isSimulation ? "模拟用车（不扣款）" : "微信支付押金"}}</text>
       </view>
       <view class="oMo-flex-col oMo-justify-start oMo-items-center text-wrapper_2 oMo-mt-12" bind:tap="onClick_1">
         <text class="text_6">取消</text>

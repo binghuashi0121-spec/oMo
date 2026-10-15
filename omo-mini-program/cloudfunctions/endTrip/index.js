@@ -6,8 +6,7 @@ cloud.init({
 
 const db = cloud.database();
 
-const PARKING_UNIT_PRICE = 1;
-const PARKING_UNIT_MINUTES = 10;
+const { PRICING_VERSION, PARKING_FREE_MINUTES, PARKING_UNIT_PRICE, PARKING_UNIT_MINUTES, parkingCharges } = require('./tripPricing');
 const DRIVE_UNIT_PRICE = 0.5;
 const BASE_PRICE = 10;
 const BASE_KM = 1.5;
@@ -31,6 +30,7 @@ exports.main = async (event) => {
   try {
     const tripRes = await db.collection('trips').doc(tripId).get();
     const trip = tripRes.data;
+    if (trip?.paymentProvider === 'wechat') return { code: 'PAYMENT_USE_BRIDGE', msg: '真实支付订单请通过 Bridge 统一处理' };
 
     if (!trip) {
       return { code: 1002, msg: '行程不存在' };
@@ -64,31 +64,11 @@ exports.main = async (event) => {
     const totalDurationMs = startTime ? Math.max(0, endTime.getTime() - startTime.getTime()) : 0;
     const totalMinutes = Math.ceil(totalDurationMs / 1000 / 60);
 
-    const parkingSessions = runtimeData && Array.isArray(runtimeData.parkingSessions)
-      ? runtimeData.parkingSessions
-      : [];
-
-    let parkingMinutes = 0;
-    parkingSessions.forEach((session) => {
-      const sessionStart = getDate(session && session.startAt);
-      const sessionEnd = getDate(session && session.endAt);
-      if (sessionStart && sessionEnd && sessionEnd >= sessionStart) {
-        parkingMinutes += Math.ceil((sessionEnd.getTime() - sessionStart.getTime()) / 1000 / 60);
-      }
-    });
-
-    if (runtimeData && runtimeData.isTempParking && runtimeData.lastUpdateAt) {
-      const tempParkingStart = getDate(runtimeData.lastUpdateAt);
-      if (tempParkingStart) {
-        parkingMinutes += Math.ceil((endTime.getTime() - tempParkingStart.getTime()) / 1000 / 60);
-      }
-    }
-
-    const parkingBlocks = Math.ceil(parkingMinutes / PARKING_UNIT_MINUTES);
-    const parkingFeeAmount = parkingBlocks * PARKING_UNIT_PRICE;
-
-    const driveMinutes = Math.max(0, totalMinutes - parkingMinutes);
-    const timeFeeAmount = driveMinutes * DRIVE_UNIT_PRICE;
+    const parking = parkingCharges(runtimeData, endTime);
+    const parkingBlocks = parking.blocks;
+    const parkingFeeAmount = parking.amount;
+    // Match the page: total trip time remains billable during parking.
+    const timeFeeAmount = totalMinutes * DRIVE_UNIT_PRICE;
 
     let distanceFeeAmount = 0;
     if (distanceKm <= BASE_KM) {
@@ -114,13 +94,13 @@ exports.main = async (event) => {
           orderNo: trip.orderNo || tripId,
           openid,
           vehicleId: trip.vehicleId,
-          pricingVersion: 'v1_202602',
+          pricingVersion: PRICING_VERSION,
           depositAmount: DEPOSIT_AMOUNT,
           fee: {
             timeFee: {
               unitPrice: DRIVE_UNIT_PRICE,
-              minutesRaw: driveMinutes,
-              minutesCeil: driveMinutes,
+              minutesRaw: totalDurationMs / 60000,
+              minutesCeil: totalMinutes,
               amount: parseFloat(timeFeeAmount.toFixed(2))
             },
             distanceFee: {
@@ -134,7 +114,10 @@ exports.main = async (event) => {
             parkingFee: {
               unitPrice: PARKING_UNIT_PRICE,
               blockMin: PARKING_UNIT_MINUTES,
-              blocksRaw: parkingMinutes / PARKING_UNIT_MINUTES,
+              freeMinutesPerSession: PARKING_FREE_MINUTES,
+              minutesCeil: parking.minutes,
+              billableMinutes: parking.billableMinutes,
+              blocksRaw: parking.billableMinutes / PARKING_UNIT_MINUTES,
               blocksCeil: parkingBlocks,
               amount: parseFloat(parkingFeeAmount.toFixed(2))
             },

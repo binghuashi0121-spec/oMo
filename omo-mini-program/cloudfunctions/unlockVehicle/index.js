@@ -145,6 +145,7 @@ function getVehicleAvailabilityStatus(vehicle) {
 }
 
 exports.main = async (event, context) => {
+  return { code: 'PAYMENT_USE_BRIDGE', msg: '创建行程请通过 Bridge 完成付款校验' };
   const wxContext = cloud.getWXContext();
   const openid = wxContext.OPENID;
   const vehicleIdentity = (event && (event.ugvID || event.vehicleId)) || '';

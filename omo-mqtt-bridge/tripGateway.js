@@ -1,11 +1,13 @@
+const { signedIdentityMatches } = require('./paymentIdentity');
+const { runTransaction } = require('./transactionDb');
 
 const { requireCloudBaseIdentity } = require('./cloudbaseIdentity');
+const { SIM_ID, simulationEnabled } = require('./stagingSimulation');
 
 const POSITION_STALE_MS = 60 * 1000;
 const POSITION_FUTURE_TOLERANCE_MS = 5 * 1000;
 
-const PARKING_UNIT_PRICE = 1;
-const PARKING_UNIT_MINUTES = 10;
+const { PRICING_VERSION, PARKING_FREE_MINUTES, PARKING_UNIT_PRICE, PARKING_UNIT_MINUTES, parkingCharges } = require('./tripPricing');
 const DRIVE_UNIT_PRICE = 0.5;
 const BASE_PRICE = 10;
 const BASE_KM = 1.5;
@@ -120,6 +122,8 @@ function formatTripData(trip) {
     distance: Number(trip.distance || 0),
     cost: Number(trip.cost || 0),
     payStatus: trip.payStatus || '',
+    paymentProvider: trip.paymentProvider || 'demo',
+    paymentId: trip.paymentId || '',
     settleId: trip.settleId || ''
   };
 }
@@ -150,6 +154,9 @@ function getVehicleRuntimeStatus(vehicle) {
 }
 
 function getVehicleAvailabilityStatus(vehicle) {
+  if (vehicle?.paymentHold) return 'maintenance';
+  if (vehicle?.activeReservationId) return 'reserved';
+  if (vehicle?.activeOrderId) return 'active';
   const businessStatus = typeof vehicle?.status === 'string' ? vehicle.status : '';
   const runtimeStatus = getVehicleRuntimeStatus(vehicle);
   if (runtimeStatus === 'available' || runtimeStatus === 'online') return 'available';
@@ -165,14 +172,14 @@ function getVehicleCoordinates(vehicle) {
   const latestStatus = getLatestStatus(vehicle);
   const lat = Number(vehicle?.lat ?? vehicle?.latitude ?? statusInfo.latitude ?? latestStatus.latitude);
   const lng = Number(vehicle?.lng ?? vehicle?.longitude ?? statusInfo.longitude ?? latestStatus.longitude);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) return null;
   return { lat, lng, latitude: lat, longitude: lng };
 }
 
 function getVehicleReportAt(vehicle) {
   const statusInfo = getStatusInfo(vehicle);
   const latestStatus = getLatestStatus(vehicle);
-  return getTimestamp(vehicle?.lastReportAt ?? statusInfo.timestamp ?? latestStatus.timestamp ?? vehicle?.updatedAt ?? 0);
+  return getTimestamp(vehicle?.lastReportAt ?? statusInfo.timestamp ?? vehicle?.latestPayload?.header?.timestamp ?? latestStatus.timestamp ?? 0);
 }
 
 function getVehicleAgeMs(vehicle, now = Date.now()) {
@@ -247,7 +254,7 @@ function formatCompletedTrip(trip) {
 }
 
 function registerTripGatewayRoutes(app, deps) {
-  const { db, withTimeout, dbQueryTimeoutMs, isMqttConnected } = deps;
+  const { db, withTimeout, dbQueryTimeoutMs, isMqttConnected, paymentService, paymentIdentity } = deps;
   const defaultScenicAreaId = String(deps.defaultScenicAreaId || 'tianmashan');
   const _ = db.command;
 
@@ -337,6 +344,7 @@ function registerTripGatewayRoutes(app, deps) {
 
       const list = sortTripsByLatest(result.data || []);
       const trip = list[0] || null;
+      if (trip?.paymentProvider === 'wechat' && !signedIdentityMatches(req, paymentIdentity, openid)) return fail(res, requestId, 'PAYMENT_IDENTITY_REQUIRED', '支付身份已过期，请重新登录', 401);
       ok(res, requestId, trip ? 'found trip' : 'no active trip', trip ? formatTripData(trip) : null);
     } catch (err) {
       if (err && err.code === 'DB_TIMEOUT') {
@@ -353,7 +361,12 @@ function registerTripGatewayRoutes(app, deps) {
     const openid = requireOpenId(req, res);
     if (!openid) return;
 
-    if (!isMqttConnected()) {
+    const simulationRequest = simulationEnabled() && String(req.body?.ugvID || req.body?.vehicleId || '') === SIM_ID;
+    if (!simulationRequest) {
+      fail(res, requestId, 'PAYMENT_REQUIRED', '请先完成服务端确认的微信支付', 409);
+      return;
+    }
+    if (!simulationRequest && !isMqttConnected()) {
       fail(res, requestId, 'BRIDGE_MQTT_UNAVAILABLE', 'MQTT is not connected, please retry later', 503);
       return;
     }
@@ -414,9 +427,9 @@ function registerTripGatewayRoutes(app, deps) {
       }
 
       const orderNo = buildOrderNo();
-      const result = await db.runTransaction(async (transaction) => {
+      const result = await runTransaction(db, async (transaction) => {
         const latestVehicleRes = await transaction.collection('vehicles').doc(vehicleDocId).get();
-        const latestVehicle = latestVehicleRes && latestVehicleRes.data ? latestVehicleRes.data : null;
+        const latestVehicle = getSingleDoc(latestVehicleRes);
         if (!latestVehicle) throw new Error('vehicle_not_found');
 
         const latestAvailabilityStatus = getVehicleAvailabilityStatus(latestVehicle);
@@ -441,6 +454,7 @@ function registerTripGatewayRoutes(app, deps) {
         const tripRes = await transaction.collection('trips').add({
           scenicAreaId,
           orderNo,
+          simulation: latestVehicle.simulation === true && ugvID === SIM_ID,
           openid,
           vehicleId: vehicleDocId,
           vehicleNo: ugvID,
@@ -539,6 +553,11 @@ function registerTripGatewayRoutes(app, deps) {
       const tripRes = await db.collection('trips').doc(tripId).get();
       const trip = getSingleDoc(tripRes);
 
+      if (trip?.paymentProvider === 'wechat') {
+        if (!signedIdentityMatches(req, paymentIdentity, openid)) return fail(res, requestId, 'PAYMENT_IDENTITY_REQUIRED', '支付身份已过期，请重新登录', 401);
+        try { return ok(res, requestId, 'ok', await paymentService.startTrip(tripId, openid)); }
+        catch (err) { return fail(res, requestId, err.code || 'PAYMENT_UNAVAILABLE', err.code ? err.message : '支付服务暂不可用', 409); }
+      }
       if (!trip) {
         fail(res, requestId, 1002, 'trip not found');
         return;
@@ -606,12 +625,17 @@ function registerTripGatewayRoutes(app, deps) {
         throw e;
       }
 
-      const runtime = runtimeDoc && runtimeDoc.data ? runtimeDoc.data : null;
+      const runtime = getSingleDoc(runtimeDoc);
       if (!runtime) {
         fail(res, requestId, 1002, 'runtime not found');
         return;
       }
 
+      if (runtime.paymentProvider === 'wechat') {
+        if (!signedIdentityMatches(req, paymentIdentity, openid)) return fail(res, requestId, 'PAYMENT_IDENTITY_REQUIRED', '支付身份已过期，请重新登录', 401);
+        try { return ok(res, requestId, 'ok', await paymentService.updateRuntime(runtimeId, openid, parkingAction)); }
+        catch (err) { return fail(res, requestId, err.code || 'PAYMENT_UNAVAILABLE', err.code ? err.message : '支付服务暂不可用', 409); }
+      }
       if (runtime.openid && runtime.openid !== openid) {
         fail(res, requestId, 1003, 'forbidden');
         return;
@@ -620,7 +644,7 @@ function registerTripGatewayRoutes(app, deps) {
       if (runtime.tripId) {
         try {
           const tripDoc = await db.collection('trips').doc(runtime.tripId).get();
-          const trip = tripDoc && tripDoc.data ? tripDoc.data : null;
+          const trip = getSingleDoc(tripDoc);
           if (!trip || trip.openid !== openid) {
             fail(res, requestId, 1003, 'forbidden');
             return;
@@ -664,7 +688,7 @@ function registerTripGatewayRoutes(app, deps) {
         } else if (parkingAction === 'end') {
           updateData.isTempParking = false;
           const doc = await db.collection('trip_runtime').doc(runtimeId).get();
-          const sessions = doc?.data?.parkingSessions || [];
+          const sessions = getSingleDoc(doc)?.parkingSessions || [];
           if (sessions.length > 0) {
             const lastSession = sessions[sessions.length - 1];
             if (!lastSession.endAt) {
@@ -689,11 +713,6 @@ function registerTripGatewayRoutes(app, deps) {
     const openid = requireOpenId(req, res);
     if (!openid) return;
 
-    if (!isMqttConnected()) {
-      fail(res, requestId, 'BRIDGE_MQTT_UNAVAILABLE', 'MQTT is not connected, please retry later', 503);
-      return;
-    }
-
     const { tripId, distance } = req.body || {};
     if (!tripId) {
       fail(res, requestId, 1001, 'missing tripId');
@@ -704,6 +723,11 @@ function registerTripGatewayRoutes(app, deps) {
       const tripRes = await db.collection('trips').doc(tripId).get();
       const trip = getSingleDoc(tripRes);
 
+      if (trip?.paymentProvider === 'wechat') {
+        if (!signedIdentityMatches(req, paymentIdentity, openid)) return fail(res, requestId, 'PAYMENT_IDENTITY_REQUIRED', '支付身份已过期，请重新登录', 401);
+        try { return ok(res, requestId, 'ok', await paymentService.endTrip(tripId, openid)); }
+        catch (err) { return fail(res, requestId, err.code || 'PAYMENT_UNAVAILABLE', err.code ? err.message : '支付服务暂不可用', 409); }
+      }
       if (!trip) {
         fail(res, requestId, 1002, 'trip not found');
         return;
@@ -714,6 +738,11 @@ function registerTripGatewayRoutes(app, deps) {
       }
       if (trip.openid !== openid) {
         fail(res, requestId, 1004, 'forbidden');
+        return;
+      }
+
+      if (!(simulationEnabled() && trip.simulation === true && trip.ugvID === SIM_ID) && !isMqttConnected()) {
+        fail(res, requestId, 'BRIDGE_MQTT_UNAVAILABLE', 'MQTT is not connected, please retry later', 503);
         return;
       }
 
@@ -768,27 +797,11 @@ function registerTripGatewayRoutes(app, deps) {
       const totalDurationMs = startTime ? Math.max(0, endTime.getTime() - startTime.getTime()) : 0;
       const totalMinutes = Math.ceil(totalDurationMs / 1000 / 60);
 
-      const parkingSessions = runtimeData && Array.isArray(runtimeData.parkingSessions) ? runtimeData.parkingSessions : [];
-      let parkingMinutes = 0;
-      parkingSessions.forEach((session) => {
-        const sessionStart = getDate(session && session.startAt);
-        const sessionEnd = getDate(session && session.endAt);
-        if (sessionStart && sessionEnd && sessionEnd >= sessionStart) {
-          parkingMinutes += Math.ceil((sessionEnd.getTime() - sessionStart.getTime()) / 1000 / 60);
-        }
-      });
-
-      if (runtimeData && runtimeData.isTempParking && runtimeData.lastUpdateAt) {
-        const tempParkingStart = getDate(runtimeData.lastUpdateAt);
-        if (tempParkingStart) {
-          parkingMinutes += Math.ceil((endTime.getTime() - tempParkingStart.getTime()) / 1000 / 60);
-        }
-      }
-
-      const parkingBlocks = Math.ceil(parkingMinutes / PARKING_UNIT_MINUTES);
-      const parkingFeeAmount = parkingBlocks * PARKING_UNIT_PRICE;
-      const driveMinutes = Math.max(0, totalMinutes - parkingMinutes);
-      const timeFeeAmount = driveMinutes * DRIVE_UNIT_PRICE;
+      const parking = parkingCharges(runtimeData, endTime);
+      const parkingBlocks = parking.blocks;
+      const parkingFeeAmount = parking.amount;
+      // Match the page: total trip time remains billable during parking.
+      const timeFeeAmount = totalMinutes * DRIVE_UNIT_PRICE;
 
       let distanceFeeAmount = 0;
       if (distanceKm <= BASE_KM) {
@@ -805,7 +818,7 @@ function registerTripGatewayRoutes(app, deps) {
       const paymentStatus = extraPayAmount > 0 ? 'pending' : 'paid';
       const settlementStatus = refundAmount > 0 ? 'refunded' : (extraPayAmount > 0 ? 'pending_payment' : 'completed');
 
-      const result = await db.runTransaction(async (transaction) => {
+      const result = await runTransaction(db, async (transaction) => {
         const settleRes = await transaction.collection('trip_settlements').add({
           scenicAreaId: trip.scenicAreaId || defaultScenicAreaId,
           tripId,
@@ -813,13 +826,13 @@ function registerTripGatewayRoutes(app, deps) {
           orderNo: trip.orderNo || tripId,
           openid,
           vehicleId: trip.vehicleId,
-          pricingVersion: 'v1_202602',
+          pricingVersion: PRICING_VERSION,
           depositAmount: DEPOSIT_AMOUNT,
           fee: {
             timeFee: {
               unitPrice: DRIVE_UNIT_PRICE,
-              minutesRaw: driveMinutes,
-              minutesCeil: driveMinutes,
+              minutesRaw: totalDurationMs / 60000,
+              minutesCeil: totalMinutes,
               amount: parseFloat(timeFeeAmount.toFixed(2))
             },
             distanceFee: {
@@ -833,7 +846,10 @@ function registerTripGatewayRoutes(app, deps) {
             parkingFee: {
               unitPrice: PARKING_UNIT_PRICE,
               blockMin: PARKING_UNIT_MINUTES,
-              blocksRaw: parkingMinutes / PARKING_UNIT_MINUTES,
+              freeMinutesPerSession: PARKING_FREE_MINUTES,
+              minutesCeil: parking.minutes,
+              billableMinutes: parking.billableMinutes,
+              blocksRaw: parking.billableMinutes / PARKING_UNIT_MINUTES,
               blocksCeil: parkingBlocks,
               amount: parseFloat(parkingFeeAmount.toFixed(2))
             },
@@ -922,7 +938,13 @@ function registerTripGatewayRoutes(app, deps) {
     }
 
     try {
-      const result = await db.runTransaction(async (transaction) => {
+      const paymentTrip = getSingleDoc(await db.collection('trips').doc(tripId).get());
+      if (paymentTrip?.paymentProvider === 'wechat') {
+        if (!signedIdentityMatches(req, paymentIdentity, openid)) return fail(res, requestId, 'PAYMENT_IDENTITY_REQUIRED', '支付身份已过期，请重新登录', 401);
+        try { return ok(res, requestId, 'ok', await paymentService.cancelTrip(tripId, openid)); }
+        catch (err) { return fail(res, requestId, err.code || 'PAYMENT_UNAVAILABLE', err.code ? err.message : '支付服务暂不可用', 409); }
+      }
+      const result = await runTransaction(db, async (transaction) => {
         const tripRes = await transaction.collection('trips').doc(tripId).get();
         const trip = getSingleDoc(tripRes);
 
@@ -986,6 +1008,7 @@ function registerTripGatewayRoutes(app, deps) {
         'trips.completed.get'
       );
 
+      if ((result.data || []).some(trip => trip.paymentProvider === 'wechat') && !signedIdentityMatches(req, paymentIdentity, openid)) return fail(res, requestId, 'PAYMENT_IDENTITY_REQUIRED', '支付身份已过期，请重新登录', 401);
       const list = sortTripsByLatest(result.data || []).map(formatCompletedTrip);
       ok(res, requestId, 'ok', list);
     } catch (err) {
@@ -1016,6 +1039,7 @@ function registerTripGatewayRoutes(app, deps) {
         'trips.detail.get'
       );
       const trip = getSingleDoc(tripRes);
+      if (trip?.paymentProvider === 'wechat' && !signedIdentityMatches(req, paymentIdentity, openid)) return fail(res, requestId, 'PAYMENT_IDENTITY_REQUIRED', '支付身份已过期，请重新登录', 401);
       if (!trip) {
         fail(res, requestId, 1002, 'trip not found');
         return;

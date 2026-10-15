@@ -21,7 +21,11 @@
     "cloudbase:backup:validate": "node scripts/cloudbase/validate-import.js",
     "mqtt-bridge:ensure": "node scripts/mqtt-bridge/ensure-running.js",
     "mqtt-bridge:stop": "node scripts/mqtt-bridge/stop.js",
-    "real-device:prepare": "node scripts/real-device/prepare.js"
+    "real-device:prepare": "node scripts/real-device/prepare.js",
+    "billing:replay": "node scripts/payment/replay-settlement.js",
+    "release:snapshot": "node scripts/release/source-snapshot.js",
+    "release:verify": "node scripts/release/release-record.js verify",
+    "release:test": "node --test scripts/release/*.test.js"
   },
   "dependencies": {}
 }

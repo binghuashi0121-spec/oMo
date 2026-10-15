@@ -20,3 +20,9 @@ deploy/admin/*.local.json
 scripts/.env.simulator
 scripts/.env.broker
 无人车MQTT接口+gst.pdf
+
+omo-mqtt-bridge/.env.*
+!omo-mqtt-bridge/.env.example
+!omo-mqtt-bridge/.env.payment.example
+.secrets/
+deploy/payment/*.local.json

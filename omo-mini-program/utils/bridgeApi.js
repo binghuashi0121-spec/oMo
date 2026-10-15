@@ -1,3 +1,24 @@
+let paymentIdentityCache = null;
+async function paymentIdentityHeader(mandatory) {
+  const env = getContainerEnv();
+  if (!getApp()?.globalData?.environmentReady || !env) {
+    if (mandatory) throw new Error('支付环境尚未准备好');
+    return {};
+  }
+  if (paymentIdentityCache?.env === env && paymentIdentityCache.expiresAt > Date.now() + 30000) return { 'x-omo-payment-token': paymentIdentityCache.token };
+  try {
+    if (typeof wx.cloud?.callFunction !== 'function') throw new Error('支付身份服务不可用');
+    const response = await wx.cloud.callFunction({ name: 'paymentIdentity', config: { env } });
+    const data = response?.result?.data;
+    if (response?.result?.code !== 0 || !data?.token || !(data.expiresAt > Date.now())) throw new Error('支付身份尚未配置，请联系客服');
+    paymentIdentityCache = { env, token: data.token, expiresAt: data.expiresAt };
+    return { 'x-omo-payment-token': data.token };
+  } catch (error) {
+    if (mandatory) throw new Error('支付身份未确认，请稍后重试或联系客服');
+    return {}; // Existing demo/read-only staging still works before this new function is deployed.
+  }
+}
+
 function getContainerEnv() {
   const app = getApp();
   return app && app.globalData ? app.globalData.cloudEnvId : undefined;
@@ -85,7 +106,7 @@ function normalizeBridgeBody(raw) {
   };
 }
 
-function callBridge(options = {}) {
+async function callBridge(options = {}) {
   const {
     path,
     method = 'GET',
@@ -93,6 +114,15 @@ function callBridge(options = {}) {
     header = {},
     timeout = 15000
   } = options;
+
+  let storedTrip = null;
+  try { storedTrip = wx.getStorageSync('currentTripInfo'); } catch {}
+  const financial = String(path || '').startsWith('/payment/') && path !== '/payment/config';
+  const realTripOperation = storedTrip?.paymentProvider === 'wechat' && (String(path || '').startsWith('/trip/') || path === '/sendCommand' || path === '/vehicleStatus');
+  const tripOperation = ['/trip/start', '/trip/end', '/trip/cancel', '/trip/runtime', '/sendCommand', '/vehicleStatus'].includes(path);
+  const simulation = data?.ugvID === 'OMO_SIM_0001' || storedTrip?.ugvID === 'OMO_SIM_0001';
+  const readTrip = ['/trip/active', '/trip/detail', '/trips/completed'].includes(path);
+  const identityHeaders = financial || realTripOperation || readTrip || (tripOperation && !simulation) ? await paymentIdentityHeader(financial || realTripOperation) : {};
 
   return new Promise((resolve, reject) => {
     const app = getApp();
@@ -112,7 +142,8 @@ function callBridge(options = {}) {
       data,
       header: buildContainerHeaders({
         'content-type': 'application/json',
-        ...header
+        ...header,
+        ...identityHeaders
       }),
       dataType: 'json',
       timeout,
@@ -126,6 +157,11 @@ function callBridge(options = {}) {
             errMsg: res && res.errMsg,
             diagnostics: result.data
           });
+        }
+        if (result.code === 'PAYMENT_IDENTITY_REQUIRED' && !options._paymentIdentityRetried && (financial || realTripOperation || readTrip || tripOperation)) {
+          paymentIdentityCache = null;
+          resolve(callBridge({ ...options, _paymentIdentityRetried: true }));
+          return;
         }
         resolve(result);
       },

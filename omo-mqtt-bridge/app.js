@@ -1,4 +1,5 @@
-﻿try {
+﻿const { runTransaction } = require('./transactionDb');
+try {
   require('dotenv').config();
 } catch (e) {}
 
@@ -6,14 +7,19 @@ const express = require('express');
 const mqtt = require('mqtt');
 const cloudbase = require('@cloudbase/node-sdk');
 const { registerTripGatewayRoutes } = require('./tripGateway');
+const { createWechatPayProvider } = require('./wechatPayProvider');
+const { createPaymentService } = require('./paymentService');
+const { registerPaymentGateway } = require('./paymentGateway');
+const { createPaymentIdentityVerifier, signedIdentityMatches } = require('./paymentIdentity');
 const { getTrustedCloudBaseIdentity } = require('./cloudbaseIdentity');
 const { validateProtocolCommand, getTripVehicleIdentity } = require('./commandPolicy');
 const { PLATFORM_COMMAND_QOS, buildPlatformCommandEnvelope } = require('./protocolEnvelope');
-const { speedToKph } = require('./telemetryPolicy');
+const { speedToKph, acceptSampleTimestamp } = require('./telemetryPolicy');
+const { registerStagingSimulation } = require('./stagingSimulation');
 const { resolveMqttRuntimeConfig, isCommandRuntimeEnabled, getCommandRuntimeBlockedReasons } = require('./mqttRuntimePolicy');
 
 const app = express();
-app.use(express.json({ limit: '64kb' }));
+app.use(express.json({ limit: '64kb', verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
 
 const PORT = Number(process.env.PORT || 3000);
 const TCB_ENV = process.env.TCB_ENV;
@@ -168,6 +174,7 @@ function buildVehicleDocument(existingDoc, updateData) {
 }
 
 function getVehicleBusinessStatus(existingDoc, statusPayload) {
+  if (existingDoc?.paymentHold) return 'maintenance';
   const runtimeStatus =
     statusPayload && typeof statusPayload.status === 'string'
       ? statusPayload.status
@@ -233,7 +240,7 @@ function getVehicleLatestStatus(vehicle) {
 function getVehicleReportAt(vehicle) {
   const statusInfo = getVehicleStatusInfo(vehicle);
   const latestStatus = getVehicleLatestStatus(vehicle);
-  return getTimestamp(vehicle?.lastReportAt ?? statusInfo.timestamp ?? latestStatus.timestamp ?? vehicle?.updatedAt ?? 0);
+  return getTimestamp(vehicle?.lastReportAt ?? statusInfo.timestamp ?? vehicle?.latestPayload?.header?.timestamp ?? latestStatus.timestamp ?? 0);
 }
 
 function getVehicleAgeMs(vehicle, now = Date.now()) {
@@ -322,7 +329,7 @@ function convertWgs84ToGcj02(lat, lng) {
 }
 
 function normalizeTelemetryCoordinates(rawLatitude, rawLongitude, coordSystem) {
-  if (!Number.isFinite(rawLatitude) || !Number.isFinite(rawLongitude)) return null;
+  if (!Number.isFinite(rawLatitude) || !Number.isFinite(rawLongitude) || Math.abs(rawLatitude) > 90 || Math.abs(rawLongitude) > 180 || (rawLatitude === 0 && rawLongitude === 0)) return null;
   if (coordSystem === 'unknown') {
     return { sourceCoordSystem: 'unknown', display: null, wgs84: null, gcj02: null };
   }
@@ -505,10 +512,12 @@ mqttClient.on('message', async (topic, payloadBuffer) => {
       const reportTimestamp = Number(
         packetHeader?.timestamp ??
         packetPayload?.timestamp ??
-        now
+        0
       );
+      if (!acceptSampleTimestamp(reportTimestamp, getVehicleReportAt(existingVehicle), now)) return;
       const coordinates = normalizeTelemetryCoordinates(rawLatitude, rawLongitude, MQTT_COORD_SYSTEM);
       const displayCoords = coordinates?.display || null;
+      if (!displayCoords && MQTT_COORD_SYSTEM !== 'unknown') return;
       const normalizedPayload = packetPayload && typeof packetPayload === 'object'
         ? {
             ...packetPayload,
@@ -594,9 +603,22 @@ mqttClient.on('message', async (topic, payloadBuffer) => {
       if (!isResponseTopic || !existingVehicle.status) {
         updateData.status = getVehicleBusinessStatus(existingVehicle, packetPayload);
       }
-      await vehiclesCol.doc(existingVehicle._id || ugvID).set(
-        buildVehicleDocument(existingVehicle, updateData)
-      );
+      await runTransaction(db, async transaction => {
+        const reference = transaction.collection('vehicles').doc(existingVehicle._id || ugvID);
+        const latestResult = await reference.get();
+        const latest = Array.isArray(latestResult?.data) ? latestResult.data[0] : latestResult?.data;
+        if (!latest) return;
+        if (isResponseTopic) {
+          if (Number(updateData.latestResponseAt) <= Number(latest.latestResponseAt || 0)) return;
+          // A response must not overwrite position, ownership or business state.
+          delete updateData.status;
+        } else {
+          if (!acceptSampleTimestamp(updateData.lastReportAt, getVehicleReportAt(latest), now)) return;
+          updateData.status = getVehicleBusinessStatus(latest, packetPayload);
+        }
+        if (!isResponseTopic) await paymentService.recordMeterSample(transaction, { ...latest, ...updateData }, now);
+        await reference.update(updateData);
+      });
     } else {
       updateData.status = getVehicleBusinessStatus(null, isResponseTopic ? null : packetPayload);
       await vehiclesCol.add(updateData);
@@ -652,9 +674,11 @@ async function findOwnedActiveTrip(openid, ugvID) {
     status: db.command.in(['waiting_pickup', 'active', 'ongoing'])
   }).limit(20).get();
   const result = await withTimeout(query, DB_QUERY_TIMEOUT_MS, 'sendCommand.tripOwnership');
-  return (Array.isArray(result && result.data) ? result.data : []).find(
+  const trip = (Array.isArray(result && result.data) ? result.data : []).find(
     (trip) => getTripVehicleIdentity(trip) === ugvID
   ) || null;
+  if (!trip || trip.paymentProvider !== 'wechat') return null;
+  try { await paymentService.assertPaidTrip(trip); return trip; } catch { return null; }
 }
 
 // Authenticated, ownership-bound protocol command. Raw MQTT topic/payload is intentionally unsupported.
@@ -704,6 +728,7 @@ async function handleSendCommand(req, res) {
       return res.status(403).json({ code: 'BRIDGE_VEHICLE_FORBIDDEN', msg: 'Vehicle is not bound to the current active trip', data: null, ok: false, message: 'Vehicle is not bound to the current active trip', requestId });
     }
 
+    if (ownedTrip.paymentProvider === 'wechat' && !signedIdentityMatches(req, paymentIdentity, identity.openid)) return res.status(401).json({ code: 'PAYMENT_IDENTITY_REQUIRED', msg: '支付身份已过期，请重新登录', requestId });
     const topic = `ugv/${ugvID}/platform`;
     const payload = buildPlatformCommandEnvelope(messageType, command);
 
@@ -738,6 +763,11 @@ async function handleSendCommand(req, res) {
         message: 'MQTT is not connected',
         requestId
       });
+    }
+
+    if (ownedTrip.paymentProvider === 'wechat' && ownedTrip.status === 'waiting_pickup' && messageType === 'ugvSetMode' && Number(command.mode) === 3) {
+      const claimed = await paymentService.claimInitialCommand(ownedTrip._id, identity.openid);
+      if (!claimed) return res.status(409).json({ code: 'PAYMENT_COMMAND_ALREADY_ATTEMPTED', msg: '初始车辆指令已尝试发送，请恢复原行程或联系客服，勿重复发送', requestId });
     }
 
     const payloadString = JSON.stringify(payload);
@@ -854,6 +884,7 @@ async function handleVehicleStatus(req, res) {
       });
     }
 
+    if (!signedIdentityMatches(req, paymentIdentity, identity.openid)) return res.status(401).json({ code: 'PAYMENT_IDENTITY_REQUIRED', msg: '支付身份已过期，请重新登录', requestId });
     if (!(await findOwnedActiveTrip(identity.openid, ugvID))) {
       return res.status(403).json({ code: 'BRIDGE_VEHICLE_FORBIDDEN', msg: 'Vehicle is not bound to the current active trip', data: null, ok: false, message: 'Vehicle is not bound to the current active trip', requestId });
     }
@@ -941,17 +972,39 @@ async function handleVehicleStatus(req, res) {
   }
 }
 
+registerStagingSimulation(app, {
+  db, toGcj02: convertWgs84ToGcj02,
+  toWgs84: (lat, lng) => {
+    const point = convertWgs84ToGcj02(lat, lng);
+    return { latitude: lat * 2 - point.latitude, longitude: lng * 2 - point.longitude };
+  }
+});
+
 ['', '/mqtt'].forEach((prefix) => {
   app.get(`${prefix}/health`, handleHealth);
   app.post(`${prefix}/sendCommand`, handleSendCommand);
   app.get(`${prefix}/vehicleStatus`, handleVehicleStatus);
 });
 
+const paymentProvider = createWechatPayProvider();
+const paymentIdentity = createPaymentIdentityVerifier();
+const paymentService = createPaymentService({
+  db, provider: paymentProvider, identityReady: paymentIdentity.enabled,
+  isVehicleControlReady: ugvID => mqttConnected && isCommandRuntimeEnabled(mqttRuntime) &&
+    mqttRuntime.allowedUgvIds.includes(ugvID) && process.env.PAYMENT_ODOMETER_VERIFIED === 'true'
+});
+registerPaymentGateway(app, { service: paymentService, provider: paymentProvider, identityVerifier: paymentIdentity });
+if (paymentService.processingEnabled) {
+  const timer = setInterval(() => paymentService.sweep().catch(() => console.warn('[PAYMENT] worker unavailable')), 15000);
+  timer.unref();
+}
+
 registerTripGatewayRoutes(app, {
   db,
   withTimeout,
   dbQueryTimeoutMs: DB_QUERY_TIMEOUT_MS,
   defaultScenicAreaId: DEFAULT_SCENIC_AREA_ID,
+  paymentService, paymentIdentity,
   isMqttConnected: () => mqttConnected
 });
 

@@ -1,3 +1,5 @@
+const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
+const { refundDisplay } = require('../../utils/refundDisplay');
 const {
   shibinghuaSafeArray,
   shibinghuaSafeObject,
@@ -17,7 +19,8 @@ Page({
     paymentId: '',
     deposit: '0.00',
     totalFee: '0.00',
-    refund: '0.00'
+    refund: '0.00',
+    refundStatusText: '退款状态查询中'
   },
 
   onLoad(options) {
@@ -33,12 +36,12 @@ Page({
         totalFee: Number(shibinghuaPricing.totalFee || 0).toFixed(2),
         refund: Number(shibinghuaSettlement.refund || 0).toFixed(2),
         tripId: shibinghuaTripResult.tripId || shibinghuaFallbackTripId,
-        paymentId: 'PAY_' + Date.now() + Math.floor(Math.random() * 1000)
+        paymentId: '待查询真实流水'
       });
     } else if (shibinghuaFallbackTripId) {
       this.setData({
         tripId: shibinghuaFallbackTripId,
-        paymentId: 'PAY_' + Date.now() + Math.floor(Math.random() * 1000)
+        paymentId: '待查询真实流水'
       });
     }
 
@@ -67,6 +70,25 @@ Page({
     } else {
       this.setData({ hasRoute: false });
     }
+  },
+
+  async onShow() {
+    if (!this.data.tripId) return;
+    try {
+      let result = await callBridge({ path: '/trip/detail', data: { tripId: this.data.tripId } });
+      if (!isBridgeSuccess(result)) throw new Error(result?.msg || '无法查询');
+      let { trip, settlement } = result.data || {};
+      if (trip?.paymentProvider === 'wechat' && trip.paymentId) {
+        // Querying cannot initiate another payment. It reconciles an existing refund request.
+        await callBridge({ path: `/payment/orders/${encodeURIComponent(trip.paymentId)}?sync=1` });
+        result = await callBridge({ path: '/trip/detail', data: { tripId: this.data.tripId } });
+        if (isBridgeSuccess(result)) ({ trip, settlement } = result.data || {});
+      }
+      const display = refundDisplay(settlement, trip);
+      this.setData({ refundStatusText: display.label, paymentId: display.transactionId,
+        deposit: Number(settlement?.depositAmount || 0).toFixed(2), totalFee: Number(settlement?.total || trip?.cost || 0).toFixed(2),
+        refund: Number(settlement?.refundAmount || 0).toFixed(2) });
+    } catch { this.setData({ refundStatusText: '退款状态暂未确认，请稍后重试或联系客服' }); }
   },
 
   onShareAppMessage() {

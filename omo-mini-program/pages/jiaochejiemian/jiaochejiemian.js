@@ -1,4 +1,5 @@
-﻿const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
+﻿const { isSimulationVehicle } = require('../../utils/simulationContext');
+const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
 
 const VEHICLE_REPORT_STALE_MS = 60 * 1000;
 const VEHICLE_REPORT_FUTURE_TOLERANCE_MS = 5 * 1000;
@@ -339,6 +340,10 @@ Page({
   },
 
   onLocationTap() {
+    if (isSimulationVehicle(this.data.selectedCar?.ugvID)) {
+      wx.showToast({ title: '模拟接驾使用同一虚拟上车点', icon: 'none' });
+      return;
+    }
     wx.navigateTo({ url: '/pages/tuijianshangchedian/tuijianshangchedian?from=jiaochejiemian' });
   },
 

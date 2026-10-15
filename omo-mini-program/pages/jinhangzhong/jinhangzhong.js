@@ -1,9 +1,11 @@
+const { parsePosition } = require('../../utils/vehiclePosition');
 const VEHICLE_UGV_ID = 'OMO_0008';
-const VEHICLE_POLL_INTERVAL_MS = 5000;
+const VEHICLE_POLL_INTERVAL_MS = 1000;
 const {
   buildModeCommand
 } = require('../../utils/vehicleControl');
 const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
+const { parkingSessionCharge, parkingCharges } = require('../../utils/tripPricing');
 
 const DEFAULT_CAPACITY_TEXT = '2人';
 const DEFAULT_FULL_RANGE_KM = 30;
@@ -146,6 +148,7 @@ Page({
           tripId: trip.tripId,
           runtimeId: trip.runtimeId
         });
+        this.fetchTripRuntimeId();
         console.log('Active trip restored, tripId:', this.data.tripId, 'runtimeId:', this.data.runtimeId);
       }
     }).catch((err) => {
@@ -184,6 +187,22 @@ Page({
         lastSyncedDistanceMeters: serverMeters,
         totalDistance: (serverMeters / 1000).toFixed(2)
       });
+      const serverStartTime = trip.startTime == null ? NaN : new Date(trip.startTime).getTime();
+      const parking = parkingCharges(runtime, Date.now());
+      this.setData({
+        tripStartTime: Number.isFinite(serverStartTime) ? serverStartTime : this.data.tripStartTime,
+        accumulatedParkingFee: parking.completedAmount,
+        isTempParking: parking.activeStartAt != null,
+        parkingStartTime: parking.activeStartAt || 0
+      });
+      if (parking.activeStartAt != null) {
+        wx.setStorageSync('tempParkingState', { tripId: this.data.tripId, isParking: true, startTime: parking.activeStartAt });
+        this.startParkingTimer();
+      } else {
+        wx.removeStorageSync('tempParkingState');
+        if (this.data.parkingTimer) clearInterval(this.data.parkingTimer);
+      }
+      this.calculateTotalFee();
       console.log('runtimeId set:', runtimeId);
     }).catch((err) => {
       console.error('Failed to load trip detail:', err);
@@ -237,6 +256,8 @@ Page({
   },
 
   onUnload() {
+    this._positionEpoch = (this._positionEpoch || 0) + 1;
+    this._positionHidden = true;
     if (this.data.parkingTimer) {
       clearInterval(this.data.parkingTimer);
     }
@@ -255,6 +276,7 @@ Page({
   },
 
   onShow() {
+    this._positionHidden = false;
     this.syncVehicleModeState();
     if (this.data.isTracking && !this._locationTimer) {
       this._locationTimer = setInterval(() => {
@@ -265,6 +287,8 @@ Page({
   },
 
   onHide() {
+    this._positionEpoch = (this._positionEpoch || 0) + 1;
+    this._positionHidden = true;
     if (this._locationTimer) {
       clearInterval(this._locationTimer);
       this._locationTimer = null;
@@ -305,7 +329,7 @@ Page({
 
   restoreParkingState() {
     const parkingState = wx.getStorageSync('tempParkingState');
-    if (parkingState && parkingState.isParking) {
+    if (parkingState && parkingState.isParking && parkingState.tripId === this.data.tripId) {
       const now = Date.now();
       const startTime = parkingState.startTime;
       this.setData({
@@ -327,7 +351,7 @@ Page({
         parkingStartTime: now,
         currentParkingSessionFee: 0
       });
-      wx.setStorageSync('tempParkingState', { isParking: true, startTime: now });
+      wx.setStorageSync('tempParkingState', { tripId: this.data.tripId, isParking: true, startTime: now });
       this.startParkingTimer();
 
       this.resumeManualDrivingMode();
@@ -335,7 +359,7 @@ Page({
 
     } else {
       // Stop Parking
-      const finishedSessionFee = this.data.currentParkingSessionFee;
+      const finishedSessionFee = parkingSessionCharge(now - this.data.parkingStartTime).amount;
       
       this.setData({ 
         isTempParking: false,
@@ -417,12 +441,16 @@ Page({
   calculateTotalFee() {
     // 1. Time fee (0.5 RMB per minute)
     const now = Date.now();
-    const durationMs = now - this.data.tripStartTime;
+    const durationMs = Math.max(0, now - this.data.tripStartTime);
     const durationMinutes = Math.ceil(durationMs / 1000 / 60);
     const timeFee = durationMinutes * 0.5;
 
     // 2. Distance fee: 10 RMB for first 1.5km, then 5 RMB per extra km
-    const distanceKm = parseFloat(this.data.totalDistance) || 0;
+    // Use raw metres: display rounding must not change distance-price boundaries.
+    const rawMeters = Number(this.data.travelDistanceMeters);
+    const distanceKm = Number.isFinite(rawMeters) && rawMeters >= 0
+      ? rawMeters / 1000
+      : (parseFloat(this.data.totalDistance) || 0);
     let distanceFee = 0;
     
     if (distanceKm <= 1.5) {
@@ -438,13 +466,7 @@ Page({
     // 3. Parking fee: first 5 minutes free, then 8 RMB per 5 minutes
     let currentSessionFee = 0;
     if (this.data.isTempParking) {
-      const parkingDurationMs = now - this.data.parkingStartTime;
-      const parkingMinutes = Math.ceil(parkingDurationMs / 1000 / 60);
-      
-      if (parkingMinutes > 5) {
-        // Charge 8 RMB per 5 minutes after free period
-        currentSessionFee = Math.ceil((parkingMinutes - 5) / 5) * 8;
-      }
+      currentSessionFee = parkingSessionCharge(now - this.data.parkingStartTime).amount;
     }
 
     const totalParkingFee = this.data.accumulatedParkingFee + currentSessionFee;
@@ -515,17 +537,12 @@ Page({
           : {};
     const nested = payload.latestPayload && payload.latestPayload.payload ? payload.latestPayload.payload : {};
 
-    const latitude = Number(status.latitude ?? nested.latitude);
-    const longitude = Number(status.longitude ?? nested.longitude);
-    const speed = Number(status.speed ?? nested.speed ?? 0);
-    const timestamp = Number(status.timestamp ?? nested.timestamp ?? payload.updatedAt ?? Date.now());
+    const position = parsePosition(raw, Date.now(), this._lastPositionTimestamp || 0);
+    if (!position) return null;
+    const { latitude, longitude, speed, timestamp } = position;
     const batteryValue = payload.battery ?? status.electiricQuantity ?? nested.electiricQuantity;
     const rangeValue = payload.range ?? status.remainingRange ?? nested.remainingRange;
     const battery = Number(batteryValue);
-
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-      return null;
-    }
 
     return {
       latitude,
@@ -578,6 +595,8 @@ Page({
       return;
     }
 
+    if (this._positionHidden) return;
+    const epoch = this._positionEpoch || 0;
     this._vehicleStatusRequesting = true;
 
     callBridge({
@@ -587,10 +606,15 @@ Page({
         ugvID: this.data.trackedUgvID
       }
     }).then((result) => {
+        if (this._positionHidden || epoch !== (this._positionEpoch || 0)) return;
+        if (!isBridgeSuccess(result)) throw new Error(result.msg || "定位暂不可用");
         const vehicle = this.parseVehicleStatus(result);
         if (!vehicle) {
           return;
         }
+        if (vehicle.timestamp === this._lastPositionTimestamp) return;
+        this._lastPositionTimestamp = vehicle.timestamp;
+        this.setData({ positionStatusText: '车辆位置已更新' });
 
         const point = { latitude: vehicle.latitude, longitude: vehicle.longitude };
         const previousPoints = Array.isArray(this.data.trackPoints) ? this.data.trackPoints : [];
@@ -653,11 +677,13 @@ Page({
 
         this.setData(updateData);
       }).catch((err) => {
+        if (this._positionHidden || epoch !== (this._positionEpoch || 0)) return;
+        this.setData({ positionStatusText: '定位暂不可用，请检查网络' });
         console.warn('[Realtime] fetch vehicle status failed', err);
         const count = this.data.locationErrorCount + 1;
         this.setData({ locationErrorCount: count });
       }).finally(() => {
-        this._vehicleStatusRequesting = false;
+        if (epoch === (this._positionEpoch || 0)) this._vehicleStatusRequesting = false;
       });
   },
 
