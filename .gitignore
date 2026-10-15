@@ -25,4 +25,5 @@ omo-mqtt-bridge/.env.*
 !omo-mqtt-bridge/.env.example
 !omo-mqtt-bridge/.env.payment.example
 .secrets/
+.DS_Store
 deploy/payment/*.local.json

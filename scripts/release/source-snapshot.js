@@ -32,10 +32,18 @@ function createSnapshot(outputDir, { root = ROOT, label = 'local-review' } = {})
   if (!output.length) throw new Error('No source files found');
   const files = Object.fromEntries(output.map(file=>[file.path, file.sha256]));
   const executableFiles = output.filter(file=>file.executable).map(file=>file.path);
+  const objectFormat = git(['rev-parse','--show-object-format']);
+  const tree = Object.fromEntries(git(['ls-tree','-r','HEAD']).split('\n').filter(Boolean).map(line=>{
+    const [metadata,filename]=line.split('\t');const [mode,,oid]=metadata.split(' ');return [filename,{mode,oid}];
+  }));
+  const sourceMatchesGit = output.every(file=>{
+    const oid=crypto.createHash(objectFormat).update(`blob ${file.bytes.length}\0`).update(file.bytes).digest('hex');
+    return tree[file.path]?.oid===oid && (tree[file.path].mode==='100755')===file.executable;
+  });
   const status = git(['status','--porcelain=v1','--untracked-files=all']);
   const manifest = { version: 1, status: 'LOCAL_SOURCE_SNAPSHOT_NOT_DEPLOYED', label,
     createdAt: new Date().toISOString(), gitHead: git(['rev-parse','HEAD']), gitBranch: git(['branch','--show-current']),
-    workspaceDirty: Boolean(status), workspaceStatusSha256: sha(status),
+    workspaceDirty: Boolean(status), sourceMatchesGit, workspaceStatusSha256: sha(status),
     files, executableFiles, sourceDigest: sha(JSON.stringify({files,executableFiles})), excluded,
     buildRuntime: { node:process.version, platform:process.platform, arch:process.arch },
     reproducibility: 'SOURCE_AND_LOCKFILES_CAPTURED_VERIFY_BUILD_AND_ALL_FUNCTION_LOCKFILES_BEFORE_DEPLOYMENT',
@@ -69,7 +77,7 @@ function verifySnapshot(directory) {
   const actualFiles = Object.fromEntries(actual.output.map(file=>[file.path,file.sha256]));
   if (actual.excluded.length || JSON.stringify(actualFiles) !== JSON.stringify(m.files) ||
       JSON.stringify(actual.output.filter(file=>file.executable).map(file=>file.path)) !== JSON.stringify(m.executableFiles)) throw new Error('Snapshot source digest mismatch or extra excluded files');
-  return { verified: true, status: m.status, sourceDigest: m.sourceDigest, files: Object.keys(m.files).length, gitHead: m.gitHead, workspaceDirty: m.workspaceDirty };
+  return { verified: true, status: m.status, sourceDigest: m.sourceDigest, files: Object.keys(m.files).length, gitHead: m.gitHead, workspaceDirty: m.workspaceDirty, sourceMatchesGit:m.sourceMatchesGit };
 }
 if (require.main === module) {
   try { const [mode, directory, label] = process.argv.slice(2);

@@ -25,7 +25,9 @@
     "billing:replay": "node scripts/payment/replay-settlement.js",
     "release:snapshot": "node scripts/release/source-snapshot.js",
     "release:verify": "node scripts/release/release-record.js verify",
-    "release:test": "node --test scripts/release/*.test.js"
+    "release:test": "node --test scripts/release/*.test.js",
+    "release:dependencies": "node scripts/release/check-dependencies.js",
+    "release:functions": "node scripts/release/prepare-functions.js"
   },
   "dependencies": {}
 }
