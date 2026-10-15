@@ -12,7 +12,7 @@ function collect(root, relative = '', output = [], excluded = []) {
     const name = relative ? `${relative}/${item.name}` : item.name;
     if (!relative && !ROOTS.includes(item.name) && !['package.json','package-lock.json','README.md','.gitignore'].includes(item.name)) continue;
     if (OMIT.has(item.name) || (item.name.startsWith('.env') && !item.name.endsWith('.example')) ||
-        /(?:\.local\.[^.]+|\.log|\.pem|\.key|\.p12|\.pfx|\.pyc|\.zip|\.pdf)$/.test(item.name) ||
+        /(?:\.local\.[^.]+|\.log|\.pem|\.key|\.p12|\.pfx|\.pyc|\.tsbuildinfo|\.zip|\.pdf)$/.test(item.name) ||
         ['project.config.json','project.private.config.json'].includes(item.name)) { excluded.push(name); continue; }
     if (item.isSymbolicLink()) throw new Error(`Source symlink requires review: ${name}`);
     if (item.isDirectory()) collect(root, name, output, excluded);
