@@ -34,6 +34,12 @@ function prepareRelease({ onlineDir, baselineDir, outputDir, sourceRoot = root, 
   const app = preserveOnlineEnvelope(normalized(fs.readFileSync(path.join(sourceRoot,'omo-mqtt-bridge/app.js'),'utf8')), online);
   fs.writeFileSync(path.join(bridgeDir,'app.js'), app);
   for (const file of ['tripGateway.js','paymentService.js','billingEvidence.js','paymentGateway.js','wechatPayProvider.js','paymentIdentity.js','Dockerfile','.dockerignore']) fs.copyFileSync(path.join(sourceRoot,'omo-mqtt-bridge',file),path.join(bridgeDir,file));
+  // The CLI creates this file before upload when absent. Seal it explicitly so
+  // the downloaded artifact has exactly the inventory reviewed before deploy.
+  fs.writeFileSync(path.join(bridgeDir,'cloudbaserc.json'), JSON.stringify({
+    envId:'omo-platform-staging-d5a30d0fd8f', $schema:'https://static.cloudbase.net/cli/cloudbaserc.schema.json',
+    cloudrun:{name:'mqtt-bridge-staging'}
+  }, null, 2)+'\n');
   const files = {};
   for (const file of fs.readdirSync(bridgeDir)) {
     const filename = path.join(bridgeDir,file);files[file]=digest(fs.readFileSync(filename));

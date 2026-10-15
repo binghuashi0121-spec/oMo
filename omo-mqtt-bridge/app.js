@@ -346,6 +346,7 @@ function normalizeTelemetryCoordinates(rawLatitude, rawLongitude, coordSystem) {
 // ---- MQTT client ----
 let mqttClient = null;
 let mqttState = mqttRuntime.connectionEnabled && cloudbaseConfigStatus.ready ? 'connecting' : 'blocked';
+const mqttDiagnostics = { startedAt: Date.now(), connectCount: 0, reconnectCount: 0, closeCount: 0, lastConnectAt: null, lastDisconnectReason: null };
 
 if (mqttRuntime.connectionEnabled && !cloudbaseConfigStatus.ready) {
   console.warn('[MQTT] connection blocked because CloudBase database authentication is not configured.');
@@ -363,6 +364,8 @@ mqttClient = mqtt.connect(MQTT_URL, {
 });
 
 mqttClient.on('connect', () => {
+  mqttDiagnostics.connectCount += 1;
+  mqttDiagnostics.lastConnectAt = Date.now();
   mqttConnected = true;
   mqttState = 'connected';
   lastMqttError = null;
@@ -378,12 +381,14 @@ mqttClient.on('connect', () => {
 });
 
 mqttClient.on('reconnect', () => {
+  mqttDiagnostics.reconnectCount += 1;
   mqttConnected = false;
   mqttState = 'connecting';
   console.log('[MQTT] reconnecting...');
 });
 
 mqttClient.on('close', () => {
+  mqttDiagnostics.closeCount += 1;
   mqttConnected = false;
   if (mqttState !== 'error') mqttState = 'connecting';
   console.log('[MQTT] connection closed');
@@ -394,6 +399,10 @@ mqttClient.on('error', (err) => {
   mqttState = 'error';
   lastMqttError = err.message;
   console.error('[MQTT] error:', err.message);
+});
+
+mqttClient.on('disconnect', packet => {
+  mqttDiagnostics.lastDisconnectReason = Number.isInteger(packet?.reasonCode) ? packet.reasonCode : null;
 });
 
 mqttClient.on('message', async (topic, payloadBuffer) => {
@@ -645,7 +654,9 @@ function handleHealth(req, res) {
     ok: true,
     service: 'mqtt-bridge-service',
     time: new Date().toISOString(),
+    payments: { enabled: paymentService.enabled, processingEnabled: paymentService.processingEnabled },
     mqtt: {
+      diagnostics: { ...mqttDiagnostics },
       connected: mqttConnected,
       state: mqttState,
       profile: mqttRuntime.profile,
