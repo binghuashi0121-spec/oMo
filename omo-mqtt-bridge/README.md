@@ -2,6 +2,8 @@
 
 小程序通过 CloudBase 私有链路调用本服务；服务订阅车辆上报并把经过校验的行程指令发布到 MQTT Broker。
 
+`vendor_real` 的配置基名仍固定为 `omo-mqtt-bridge-staging`。实际 MQTT 会话使用每进程独立的 `omo-stg-<15位摘要>`（23 字符），同一进程重连复用该标识，重启或并行修订使用不同标识，避免相互踢下线。健康接口分别显示 `configuredClientId` 和 `clientId`，并记录连接/重连/断开计数；不修改 Broker 账号、订阅车辆或指令白名单。
+
 ## 安全边界
 
 - 生产环境必须关闭普通公网入口，只保留 `wx.cloud.callContainer` 可达的 CloudBase 私有访问路径。

@@ -15,6 +15,7 @@ const { getTrustedCloudBaseIdentity } = require('./cloudbaseIdentity');
 const { validateProtocolCommand, getTripVehicleIdentity } = require('./commandPolicy');
 const { PLATFORM_COMMAND_QOS, buildPlatformCommandEnvelope } = require('./protocolEnvelope');
 const { speedToKph, acceptSampleTimestamp } = require('./telemetryPolicy');
+const { stagingInstanceClientId } = require('./mqttClientIdentity');
 const { registerStagingSimulation } = require('./stagingSimulation');
 const { resolveMqttRuntimeConfig, isCommandRuntimeEnabled, getCommandRuntimeBlockedReasons } = require('./mqttRuntimePolicy');
 
@@ -41,7 +42,7 @@ const mqttRuntime = resolveMqttRuntimeConfig(process.env);
 const MQTT_URL = mqttRuntime.url;
 const MQTT_USERNAME = mqttRuntime.username;
 const MQTT_PASSWORD = mqttRuntime.password;
-const MQTT_CLIENT_ID = mqttRuntime.clientId;
+const MQTT_CLIENT_ID = mqttRuntime.profile === 'vendor_real' ? stagingInstanceClientId(mqttRuntime.clientId) : mqttRuntime.clientId;
 const MQTT_TELEMETRY_SPEED_UNIT = mqttRuntime.telemetrySpeedUnit;
 const MQTT_COORD_SYSTEM = mqttRuntime.coordSystem;
 const SUB_TOPICS = mqttRuntime.subscribeTopics;
@@ -663,6 +664,7 @@ function handleHealth(req, res) {
       blockedReasons: mqttRuntime.blockedReasons,
       allowedVehicleCount: mqttRuntime.allowedUgvIds.length,
       clientId: MQTT_CLIENT_ID,
+      configuredClientId: mqttRuntime.clientId,
       subTopics: SUB_TOPICS,
       lastError: lastMqttError,
       lastMessageAt,
