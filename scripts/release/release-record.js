@@ -23,6 +23,7 @@ function recordDeployment({ candidateDir, downloadedDir, observation, outputPath
       !/^[a-f0-9]{64}$/.test(observation.acceptanceEvidenceSha256 || '') ||
       !observation.rollbackRevision) throw new Error('Deployment observation must match target and include configuration/acceptance/rollback evidence');
   const record = { version:1, status:'SOURCE_MATCHED_DEPLOYMENT_OBSERVATION', sourceSnapshotDigest:m.sourceSnapshotDigest,
+    sourceGitHead:m.sourceGitHead || null, baselineRevision:m.sourceRevision || null, baselineArtifactDigest:m.baselineArtifactDigest || null,
     artifactDigest:m.artifactDigest, envId:observation.envId, service:observation.service,
     revision:observation.revision, observedAt:observation.observedAt, trafficPercent:observation.trafficPercent,
     configurationEvidenceSha256:observation.configurationEvidenceSha256, acceptanceEvidenceSha256:observation.acceptanceEvidenceSha256,
