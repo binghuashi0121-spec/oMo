@@ -1,0 +1,5 @@
+WeUI success-circle icon
+Copyright (C) 2017 THL A29 Limited, a Tencent company.
+Licensed under the MIT License; see LICENSE-WeUI.txt.
+Source: https://github.com/Tencent/weui/blob/7a6f8ad7700d0d6f1361dbe5e2942b4b129e7a7e/src/style/icon/weui-icon.less
+Changes: extracted the original success-circle SVG path, changed its color to #F56A16, and exported a transparent PNG for the native map overlay.

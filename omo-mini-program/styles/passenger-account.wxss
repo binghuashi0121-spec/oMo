@@ -1,0 +1,131 @@
+/* Account tasks and reading surfaces share the passenger orange/white palette. */
+.page.omo-account {
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
+  min-height: 100vh;
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: visible;
+  border: 0;
+}
+.omo-account .omo-header-shell {
+  background: #fff3e9;
+  border-radius: 36rpx;
+  border: 0;
+  box-shadow: none;
+}
+.omo-account .omo-header-action { background: #fff; width: 96rpx; height: 88rpx; border-radius: 44rpx; box-shadow: none; }
+.omo-account .omo-header-action image { width: 44rpx; height: 44rpx; }
+.omo-account .omo-page-title { display: block; margin: 28rpx 4rpx 24rpx; color: #20232b; font-size: 38rpx; font-weight: 700; line-height: 1.4; }
+.omo-account .font, .omo-account .font_2, .omo-account .font_3,
+.omo-account .font_4, .omo-account .font_5, .omo-account .font_6 { font-family: inherit; }
+
+/* Orders: retain all fields and actions, replace the heavy gray surfaces. */
+.omo-orders .section > .oMo-mt-6 { padding: 0 0 20rpx; margin: 0; }
+.omo-orders .section .text { color: #20232b; font-size: 36rpx; font-weight: 700; line-height: 1.5; }
+.omo-orders .section_2 { width: 48rpx; height: 5rpx; border: 0; border-radius: 3rpx; background: #ff6a00; margin-top: 8rpx; }
+.omo-orders .list-wrap { margin-top: 24rpx; gap: 24rpx; }
+.omo-orders .section_3, .omo-orders .empty-card {
+  margin: 0; padding: 28rpx; background: #fff; border: var(--omo-frame-width) solid var(--omo-frame-color);
+  border-radius: 30rpx; box-shadow: 0 10rpx 28rpx rgba(185,85,26,.06);
+}
+.omo-orders .group_2 { padding: 0 0 18rpx; border-color: #f4e8df; gap: 20rpx; }
+.omo-orders .image_3, .omo-detail .image_3 { margin: 0; padding: 6rpx 14rpx; box-sizing: content-box; background: #ff870a; border-radius: 16rpx; }
+.omo-orders .group_9 { margin-top: 20rpx; align-items: center; }
+.omo-orders .group_10 { margin-top: 18rpx; align-items: flex-start; }
+.omo-orders .group_4, .omo-orders .group_5 { display: flex; flex: 1; min-width: 0; justify-content: space-between; gap: 20rpx; }
+.omo-orders .section_4, .omo-orders .section_5 { width: 8rpx; height: 8rpx; margin-top: 16rpx; background: #ff9c50; border: 0; border-radius: 50%; }
+.omo-orders .font { font-size: 26rpx; line-height: 1.6; color: #68676b; }
+.omo-orders .font_2 { flex-shrink: 1; min-width: 0; margin: 0; font-size: 28rpx; line-height: 1.5; color: #20232b; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.omo-orders .omo-order-amount { color: #ad4300; font-size: 32rpx; font-weight: 700; }
+.omo-orders .card-footer { margin-top: 24rpx; padding: 20rpx 0 0; border-top: 1rpx solid #f4e8df; gap: 16rpx; }
+.omo-orders .status-tag { padding: 8rpx 18rpx; background: #fff0e4; color: #ad4300; font-size: 24rpx; }
+.omo-orders .group_6 { min-height: 72rpx; padding: 12rpx 0 12rpx 16rpx; gap: 12rpx; }
+.omo-orders .text_6 { margin: 0; color: #ad4300; font-size: 26rpx; }
+.omo-orders .empty-title { font-size: 30rpx; color: #20232b; }
+.omo-orders .empty-sub { font-size: 24rpx; color: #68676b; line-height: 1.6; }
+
+/* Order details: readable paired values, including long identifiers and times. */
+.omo-detail .group { margin: 24rpx 0 0; padding: 0; overflow: visible; }
+.omo-detail .group_2 { padding: 0; }
+.omo-detail .section_2, .omo-detail .section_3, .omo-detail .section_4 {
+  margin: 0 0 24rpx; padding: 28rpx; width: 100%; background: #fff;
+  border: var(--omo-frame-width) solid var(--omo-frame-color); border-radius: 30rpx; backdrop-filter: none;
+}
+.omo-detail .group_3 { padding: 0 0 18rpx; border-color: #f4e8df; display: flex; flex-direction: row; align-items: center; gap: 20rpx; }
+.omo-detail .group_3 .pos { position: static; margin: 0; }
+.omo-detail .group_4, .omo-detail .group_6 { padding: 16rpx 0 0; }
+.omo-detail .group_4 > view, .omo-detail .group_6 > view, .omo-detail .omo-time-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 24rpx; padding: 12rpx 0; }
+.omo-detail .font, .omo-detail .font_2, .omo-detail .font_3, .omo-detail .font_4, .omo-detail .font_5 { font-size: 26rpx; line-height: 1.65; margin: 0; color: #68676b; }
+.omo-detail .font_3, .omo-detail .font_5, .omo-detail .omo-time-row > text:last-child { flex: 1; min-width: 0; text-align: right; color: #20232b; overflow-wrap: anywhere; }
+.omo-detail .group_5, .omo-detail .group_7 { padding: 0 0 18rpx; border-color: #f4e8df; align-items: center; gap: 16rpx; }
+.omo-detail .group_5 .font, .omo-detail .group_7 .font { margin: 0; font-size: 32rpx; font-weight: 700; color: #20232b; }
+.omo-detail .image_4 { margin: 0; width: 44rpx; height: 44rpx; }
+.omo-detail .group_7 .image { width: 40rpx; height: 40rpx; }
+.omo-detail .group_8 { padding: 0; margin-top: 12rpx; }
+.omo-detail .section_5 { display: flex; gap: 12rpx; margin: 0; padding: 16rpx; background: #fff3e9; border-radius: 30rpx; }
+.omo-detail .section_5 > view { flex: 1; min-width: 0; width: auto; height: 88rpx; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border: var(--omo-control-width) solid var(--omo-frame-color); border-radius: 22rpx; background: #fff; overflow: hidden; }
+.omo-detail .section_5 .font_6 { font-size: 24rpx; line-height: 1.5; color: #ad4300; }
+.omo-detail .section_5 image { opacity: .12; width: 100%; height: 100%; }
+
+/* Message filtering and batch actions keep their existing state machine. */
+.page.omo-account.omo-messages { height: 100vh; overflow: hidden; padding-bottom: 0; }
+.omo-messages .omo-page-title { margin-bottom: 12rpx; }
+.omo-messages .filter-bar { padding: 0 0 24rpx; gap: 12rpx; flex-wrap: wrap; }
+.omo-messages .filter-item { padding: 12rpx 24rpx; font-size: 26rpx; color: #68676b; background: #fff; border: var(--omo-control-width) solid var(--omo-frame-color); }
+.omo-messages .filter-item.active { background: #fff0e4; border-color: #ffb780; color: #ad4300; box-shadow: none; }
+.omo-messages .message-list { height: 0; min-height: 0; flex: 1; padding: 0; }
+.omo-messages .message-wrapper { padding-bottom: calc(160rpx + env(safe-area-inset-bottom)); }
+.omo-messages .message-card, .omo-messages .skeleton-card { padding: 28rpx; border: var(--omo-frame-width) solid var(--omo-frame-color); border-radius: 28rpx; box-shadow: 0 8rpx 22rpx rgba(185,85,26,.05); }
+.omo-messages .message-card.selected { background: #fff3e9; border-color: #ff870a; }
+.omo-messages .card-content, .omo-messages .sender-info { min-width: 0; flex-shrink: 1; }
+.omo-messages .card-header { gap: 16rpx; }
+.omo-messages .sender-name { color: #20232b; font-size: 30rpx; overflow-wrap: anywhere; }
+.omo-messages .timestamp { color: #68676b; font-size: 22rpx; }
+.omo-messages .message-preview { color: #68676b; font-size: 26rpx; line-height: 1.7; }
+.omo-messages .red-dot { background: #f45a24; width: 12rpx; height: 12rpx; }
+.omo-messages .checkbox.checked { background: #db5900; border-color: #db5900; }
+.omo-messages .empty-state, .omo-messages .loading-state { color: #68676b; line-height: 1.6; }
+.omo-messages .empty-state { margin-top: 12rpx; padding: 64rpx 24rpx; background: #fff; border: var(--omo-frame-width) solid var(--omo-frame-color); border-radius: 28rpx; }
+.omo-messages .batch-bar { position: fixed; padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom)); background: #fff3e9; gap: 12rpx; flex-wrap: wrap; border-top: 1rpx solid #ffdfcc; }
+.omo-messages .batch-actions { flex: 1; gap: 10rpx; }
+.omo-messages .batch-btn { padding: 18rpx 16rpx; font-size: 24rpx; line-height: 1.5; white-space: nowrap; color: #ad4300; background: #fff; }
+.omo-messages .batch-actions .batch-btn { flex: 1; text-align: center; }
+.omo-messages .batch-btn.delete { background: #b94420; color: #fff; }
+.omo-messages .skeleton-container { padding: 0; }
+.omo-messages .skeleton-avatar, .omo-messages .skeleton-line { background: #f7eee8; }
+
+/* Ten help variants retain their own text and routes. */
+.omo-help .group { margin: 0; padding: 0; overflow: visible; }
+.omo-help .section_2, .omo-help .section_3, .omo-help .section_4 {
+  margin: 0 0 24rpx; padding: 28rpx; background: #fff;
+  border: var(--omo-frame-width) solid var(--omo-frame-color); border-radius: 30rpx; box-shadow: none;
+}
+.omo-help .font { margin: 0; font-size: 32rpx; font-weight: 700; line-height: 1.6; color: #20232b; }
+.omo-help .group_2, .omo-help .group_3, .omo-help .group_4 { margin: 0; line-height: 1.8; }
+.omo-help .font_2 { display: block; margin: 24rpx 0 8rpx; font-size: 28rpx; font-weight: 600; line-height: 1.7; color: #20232b; }
+.omo-help .font_3, .omo-help .font_4 { font-size: 26rpx; line-height: 1.8; color: #68676b; }
+.omo-help .font_4 { color: #ad4300; }
+.omo-help .text-wrapper { margin: 0; width: 100%; }
+.omo-help .feedback-sheet { display: flex; flex-direction: column; padding: 32rpx 28rpx calc(24rpx + env(safe-area-inset-bottom)); border-radius: 32rpx 32rpx 0 0; background: #fffaf6; box-shadow: 0 -8rpx 28rpx rgba(60,35,20,.12); }
+.omo-help .feedback-title { color: #68676b; font-size: 28rpx; line-height: 1.5; }
+.omo-help .feedback-phone { color: #20232b; font-size: 40rpx; line-height: 1.5; }
+.omo-help .feedback-action-btn { padding: 24rpx; background: #fff0e4; color: #ad4300; font-size: 30rpx; border-radius: 24rpx; }
+
+/* Legal entries and full-length documents. No text is removed or rewritten. */
+.omo-legal-menu .oMo-mt-30 { margin-top: 0; gap: 20rpx; }
+.omo-legal-menu .section_2, .omo-legal-menu .section_3 { margin: 0; min-height: 116rpx; padding: 28rpx; align-items: center; background: #fff; border: var(--omo-frame-width) solid var(--omo-frame-color); border-radius: 28rpx; }
+.omo-legal-menu .section_2 > view, .omo-legal-menu .section_3 > view { min-width: 0; flex-shrink: 1; }
+.omo-legal-menu .font { min-width: 0; flex-shrink: 1; color: #20232b; font-size: 30rpx; font-weight: 600; line-height: 1.5; }
+.omo-legal-menu .image_3 { margin: 0 0 0 16rpx; align-self: center; }
+.omo-reading .group { margin: 0; padding: 0; }
+.omo-reading .group_2 { margin: 0; padding: 24rpx 0 0; overflow: visible; }
+.omo-reading .omo-reading-panel { margin: 0; padding: 32rpx 28rpx; width: 100%; background: #fff; border: var(--omo-frame-width) solid var(--omo-frame-color); border-radius: 30rpx; box-shadow: none; }
+.omo-reading .text { color: #20232b; font-size: 40rpx; font-weight: 700; line-height: 1.5; text-align: center; }
+.omo-reading .font { display: block; width: auto; max-width: 100%; margin: 0 0 18rpx; color: #4e5056; font-size: 28rpx; line-height: 1.85; overflow-wrap: anywhere; }
+.omo-reading .omo-reading-heading { margin-top: 24rpx; color: #20232b; font-size: 30rpx; font-weight: 700; }
+.omo-reading .text-wrapper { width: 100%; margin: 24rpx 0 0; }
+
+/* Help navigation shares the page surface; preserve the separate back control. */
+.page.omo-help .omo-header-shell { background: transparent; border: 0; box-shadow: none; }

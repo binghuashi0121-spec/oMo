@@ -1,3 +1,4 @@
+const { withNavigationLayout } = require('../../utils/navigationLayout');
 const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
 const {
   shibinghuaSafeArray,
@@ -39,7 +40,8 @@ function normalizeTripItem(trip) {
     vehicleId: shibinghuaTrip.vehicleId || '',
     ugvID: shibinghuaTrip.ugvID || shibinghuaTrip.vehicleId || '',
     vehicleModel: shibinghuaTrip.vehicleModel || 'oMo_Standard',
-    costText: `￥${Number(shibinghuaTrip.cost || 0).toFixed(2)}`,
+    orderNo: shibinghuaTrip.orderNo || shibinghuaTrip.tripId || shibinghuaTrip._id || '',
+    costText: Number.isInteger(shibinghuaTrip.billing?.effectiveAmountCents) ? `￥${(shibinghuaTrip.billing.effectiveAmountCents / 100).toFixed(2)}` : '—',
     distanceText: `${Number(shibinghuaTrip.distance || 0).toFixed(2)}km`,
     timeText: formatDateTime(shibinghuaTrip.endTime || shibinghuaTrip.updateTime || shibinghuaTrip.createTime),
     durationText: formatDuration(shibinghuaTrip.startTime, shibinghuaTrip.endTime),
@@ -47,7 +49,7 @@ function normalizeTripItem(trip) {
   };
 }
 
-Page({
+Page(withNavigationLayout({
   data: {
     loading: true,
     trips: [],
@@ -123,4 +125,4 @@ Page({
       url: `/pages/mingxi/mingxi?tripId=${encodeURIComponent(shibinghuaTripId)}`
     });
   }
-});
+}));

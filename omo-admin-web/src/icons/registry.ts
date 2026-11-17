@@ -17,6 +17,8 @@ export const iconPaths = {
   eye: ['M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'],
   activity: ['M3 12h4l2-7 4 14 2-7h6'],
   message: ['M4 4h16v13H9l-5 4Z', 'M8 9h8', 'M8 13h5'],
+  layers: ['M12 3 2 8l10 5 10-5Z', 'M2 12l10 5 10-5', 'M2 16l10 5 10-5'],
+  'coin-stack': ['M20 5c0 1.7-3.6 3-8 3S4 6.7 4 5s3.6-3 8-3 8 1.3 8 3Z', 'M4 5v5c0 1.7 3.6 3 8 3s8-1.3 8-3V5', 'M4 10v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5', 'M4 15v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4'],
   coin: ['M12 22a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M15 8.5c-.7-.7-1.7-1-3-1-1.7 0-3 .8-3 2s1.2 1.8 3 2 3 1 3 2.2-1.3 2.3-3 2.3c-1.3 0-2.4-.4-3.2-1.2', 'M12 5.5v13'],
   adjustment: ['M4 7h10', 'M18 7h2', 'M4 17h2', 'M10 17h10', 'M16 4v6', 'M8 14v6'],
   trend: ['M3 17l6-6 4 4 8-9', 'M15 6h6v6'],
@@ -27,6 +29,12 @@ export const iconPaths = {
   info: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 11v6', 'M12 7h.01'],
   pulse: ['M3 12h4l2-5 4 10 3-7h5'],
   clock: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 7v5l3 2'],
+  'chevron-up': ['m6 15 6-6 6 6'],
+  'chevron-down': ['m6 9 6 6 6-6'],
+  locate: ['M12 3v3', 'M12 18v3', 'M3 12h3', 'M18 12h3', 'M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z', 'M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z'],
+  list: ['M8 6h12', 'M8 12h12', 'M8 18h12', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'],
+  close: ['m6 6 12 12', 'M18 6 6 18'],
+  back: ['M19 12H5', 'm11 6-6 6 6 6'],
   arrow: ['M5 12h14', 'm14 12-5-5', 'm14 12-5 5'],
 } as const;
 
@@ -36,16 +44,9 @@ export const allIconNames = Object.keys(iconPaths) as AppIconName[];
 export type VehicleMarkerStatus = 'available' | 'active' | 'charging' | 'offline' | 'fault';
 
 export const vehicleMarkerColors: Record<VehicleMarkerStatus, string> = {
-  available: '#31845f',
-  active: '#35769d',
-  charging: '#c57a16',
-  offline: '#c5453c',
-  fault: '#c5453c',
+  available: '#247650',
+  active: '#326b96',
+  charging: '#9b650b',
+  offline: '#626b75',
+  fault: '#b83b36',
 };
-
-export function vehicleMarkerSvgDataUri(status: VehicleMarkerStatus, selected = false) {
-  const color = selected ? '#2f302e' : vehicleMarkerColors[status];
-  const ring = selected ? '<circle cx="24" cy="24" r="21" fill="none" stroke="#ef5b24" stroke-width="3"/>' : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="${color}" stroke="#fff" stroke-width="3"/>${ring}<g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 24l3-7h12l3 7"/><path d="M13 24h22v9H13z"/><path d="M17 33v3M31 33v3"/><path d="M18 28h.1M30 28h.1"/></g></svg>`;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}

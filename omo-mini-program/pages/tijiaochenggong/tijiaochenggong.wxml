@@ -1,4 +1,4 @@
-<view class="oMo-flex-col oMo-justify-start oMo-relative section">
+<view class="omo-navigation-page omo-visual omo-feedback-result page oMo-flex-col oMo-justify-start oMo-relative section" style="padding-top: {{omoNavigationTop}}px;">
   <view class="oMo-flex-col oMo-justify-start oMo-relative section"></view>
   <image
     class="image pos"

@@ -1,0 +1,14 @@
+<view class="preview-directory">
+  <view class="preview-heading">
+    <image class="preview-logo" src="/pictures/shouye/oMo_logo.png" mode="aspectFit" />
+    <text class="preview-title">界面预览</text>
+    <text class="preview-description">{{pageCount}} 个页面 · {{sceneCount}} 种展示状态</text>
+    <text class="preview-description">固定展示数据，点击直达。</text>
+  </view>
+  <view class="preview-group" wx:for="{{groups}}" wx:key="title" wx:for-item="group">
+    <text class="preview-group-title">{{group.title}}</text>
+    <button class="preview-row" wx:for="{{group.items}}" wx:key="id" data-scene="{{item.id}}" bindtap="openScene" hover-class="preview-row-pressed">
+      <text>{{item.title}}</text><text class="preview-arrow" aria-hidden="true"></text>
+    </button>
+  </view>
+</view>

@@ -1,19 +1,17 @@
-<view class="oMo-flex-col page">
-  <view class="oMo-flex-col section">
-    <view class="oMo-flex-row oMo-relative oMo-justify-center oMo-items-center" style="width: 100%;">
-      <view class="image-wrapper pos-left" bind:tap="onConfirmTap" hover-class="tap-press">
-        <image class="image-icon" src="../../pictures/tuijianshangchedian/home.png" />
+<view class="omo-navigation-page omo-visual oMo-flex-col page" style="padding-top: {{omoNavigationTop}}px;">
+  <view class="omo-header-shell oMo-flex-col section">
+<view class="omo-header-row">
+<view class="omo-header-action image-wrapper pos-left" bind:tap="onConfirmTap" hover-class="tap-press">
+        <image class="image-icon" src="../../pictures/tuijianshangchedian/home.png"  mode="aspectFit" />
       </view>
-
-      <image class="image-logo" src="../../pictures/tuijianshangchedian/oMo_logo.png" />
-
-      <view class="image-wrapper pos-right" bind:tap="onClick" hover-class="tap-press">
-        <image class="image-icon" src="../../pictures/tuijianshangchedian/help_center.png" />
+<view class="omo-header-wordmark"><image class="omo-header-logo image-logo" src="../../pictures/tuijianshangchedian/oMo_logo.png"  mode="aspectFit" /></view>
+<view class="omo-header-action image-wrapper pos-right" bind:tap="onClick" hover-class="tap-press">
+        <image class="image-icon" src="../../pictures/tuijianshangchedian/help_center.png"  mode="aspectFit" />
       </view>
-    </view>
-  </view>
+</view>
+</view>
 
-  <view class="map-selection-card" bind:tap="onChooseLocation" hover-class="card-press">
+  <view class="map-selection-card omo-panel" bind:tap="onChooseLocation" hover-class="card-press">
     <view class="map-icon-wrapper">
       <image class="image_3" src="../../pictures/tuijianshangchedian/ditu_location.png" />
     </view>
@@ -24,7 +22,7 @@
     <view class="arrow-icon"></view>
   </view>
 
-  <view class="preview-card">
+  <view class="preview-card omo-panel">
     <view class="preview-header">
       <view class="preview-copy">
         <text class="preview-title">地图预览</text>
@@ -69,7 +67,7 @@
   </view>
 
   <view class="oMo-flex-col oMo-relative content-container">
-    <view class="input-display">
+    <view class="input-display omo-panel">
       <view class="input-dot"></view>
       <text class="input-text">{{currentAddress}}</text>
     </view>
@@ -79,7 +77,7 @@
       <text class="distance-text">{{nearestDistanceText}}</text>
     </view>
 
-    <view class="recommend-section">
+    <view class="recommend-section omo-panel">
       <text class="section-title">推荐上车点</text>
       <scroll-view scroll-y class="list-container">
         <view
@@ -112,7 +110,7 @@
     </view>
   </view>
 
-  <view class="footer-btn-wrapper" bind:tap="onConfirmTap" hover-class="btn-press">
+  <view class="footer-btn-wrapper omo-primary" bind:tap="onConfirmTap" hover-class="btn-press">
     <text class="footer-btn-text">确定</text>
   </view>
 </view>

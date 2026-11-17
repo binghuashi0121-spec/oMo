@@ -1,3 +1,7 @@
+const { paymentSuccessNotice } = require('../../utils/paymentSuccessNotice');
+const { withNavigationLayout } = require('../../utils/navigationLayout');
+const { isSimulationVehicle } = require('../../utils/simulationContext');
+const { createSimulationDrive } = require('../../utils/simulationDrive');
 const { parsePosition } = require('../../utils/vehiclePosition');
 const VEHICLE_UGV_ID = 'OMO_0008';
 const VEHICLE_POLL_INTERVAL_MS = 1000;
@@ -29,9 +33,14 @@ function formatRangeText(rangeValue, batteryValue) {
   return '未知';
 }
 
-Page({
+Page(withNavigationLayout({
   data: {
+    showPaymentSuccess: false,
     loaded: false,
+    simulationAvailable: false,
+    simulationDriving: false,
+    parkingSubmitting: false,
+    orderNo: '',
     
     totalFee: '0.00',
     totalDistance: '0.00',
@@ -97,6 +106,17 @@ Page({
         vehicleSerialText: restoredUgvID
       });
     }
+    this.setData({ simulationAvailable: isSimulationVehicle(this.data.trackedUgvID) });
+    this._simulationDrive = createSimulationDrive({
+      vehicleId: this.data.trackedUgvID,
+      app: getApp(),
+      send: async (messageType, command) => {
+        const result = await callBridge({ path: '/sendCommand', method: 'POST', data: { ugvID: command.ugvID, messageType, command } });
+        if (!isBridgeSuccess(result)) throw new Error(result.msg || '模拟指令失败');
+      },
+      changed: running => this.setData({ simulationDriving: running }),
+      failed: error => wx.showToast({ title: error.message || '模拟行驶已停止', icon: 'none' })
+    });
     // Restore tripId when available
     if (!this.data.tripId) {
       this.fetchActiveTrip();
@@ -161,8 +181,8 @@ Page({
       return;
     }
 
-    console.log('Loading runtimeId, tripId:', this.data.tripId);
-    callBridge({
+    const runtimeVersion = this._runtimeVersion = (this._runtimeVersion || 0) + 1;
+    return callBridge({
       path: '/trip/detail',
       method: 'GET',
       data: { tripId: this.data.tripId }
@@ -171,6 +191,7 @@ Page({
         throw new Error((result && result.msg) || 'trip detail failed');
       }
 
+      if (runtimeVersion !== this._runtimeVersion || this._positionHidden) return false;
       const payload = result && result.data ? result.data : {};
       const trip = payload.trip || {};
       const runtime = payload.runtime || null;
@@ -181,11 +202,14 @@ Page({
       }
 
       const serverMeters = Number(runtime && runtime.distanceMetersRaw) || 0;
+      const meters = Math.max(serverMeters, Number(this.data.travelDistanceMeters) || 0);
+      this._runtimeReady = true;
       this.setData({
         runtimeId,
-        travelDistanceMeters: serverMeters,
-        lastSyncedDistanceMeters: serverMeters,
-        totalDistance: (serverMeters / 1000).toFixed(2)
+        orderNo: trip.orderNo || trip.tripId || trip._id,
+        travelDistanceMeters: meters,
+        lastSyncedDistanceMeters: Math.max(serverMeters, Number(this.data.lastSyncedDistanceMeters) || 0),
+        totalDistance: (meters / 1000).toFixed(2)
       });
       const serverStartTime = trip.startTime == null ? NaN : new Date(trip.startTime).getTime();
       const parking = parkingCharges(runtime, Date.now());
@@ -206,56 +230,60 @@ Page({
       console.log('runtimeId set:', runtimeId);
     }).catch((err) => {
       console.error('Failed to load trip detail:', err);
+      return false;
     });
   },
 
   startDataSyncTimer() {
     if (this._syncTimer) clearInterval(this._syncTimer);
     this._syncTimer = setInterval(() => {
-        this.syncTripData();
+        this.syncTripData().catch(() => {});
     }, 15000);
   },
 
   syncTripData() {
-    if (!this.data.runtimeId) {
-      console.warn('syncTripData skipped: no runtimeId');
-      if (this.data.tripId) this.fetchTripRuntimeId();
-      return;
+    if (this._syncPromise) return this._syncPromise;
+    this._syncPromise = this.flushTripData().finally(() => { this._syncPromise = null; });
+    return this._syncPromise;
+  },
+
+  async flushTripData() {
+    if (!this.data.runtimeId || !this._runtimeReady) await this.fetchTripRuntimeId();
+    if (!this.data.runtimeId || !this._runtimeReady) throw new Error('行程数据尚未加载，请重试');
+    const key = 'runtimePending_' + this.data.runtimeId;
+    let pending = wx.getStorageSync(key);
+    if (!pending) {
+      const meters = Number(this.data.travelDistanceMeters) || 0;
+      pending = {
+        meters,
+        data: {
+          runtimeId: this.data.runtimeId,
+          operationId: 'run_' + Date.now() + '_' + Math.random().toString(36).slice(2),
+          distanceIncrement: Math.max(0, meters - (Number(this.data.lastSyncedDistanceMeters) || 0)),
+          location: { lat: this.data.currentVehicleLatitude ?? this.data.mapLatitude, lng: this.data.currentVehicleLongitude ?? this.data.mapLongitude }
+        }
+      };
+      wx.setStorageSync(key, pending);
     }
+    const result = await callBridge({ path: '/trip/runtime', method: 'POST', data: pending.data });
+    if (!isBridgeSuccess(result)) throw new Error(result.msg || '行程同步失败');
+    const acknowledged = Math.max(Number(result.data?.distanceMetersRaw) || 0, Number(pending.meters) || 0, Number(this.data.lastSyncedDistanceMeters) || 0);
+    this.setData({ lastSyncedDistanceMeters: acknowledged, travelDistanceMeters: Math.max(acknowledged, Number(this.data.travelDistanceMeters) || 0) });
+    wx.removeStorageSync(key);
+  },
 
-    const location = {
-      lat: this.data.currentVehicleLatitude ?? this.data.mapLatitude,
-      lng: this.data.currentVehicleLongitude ?? this.data.mapLongitude
-    };
+  onSimulationDrive() {
+    if (!this._runtimeReady || this.data.isTempParking || this.data.parkingSubmitting || this.data.isLoading) return;
+    return this._simulationDrive?.start();
+  },
 
-    const currentMeters = this.data.travelDistanceMeters || 0;
-    const lastSynced = this.data.lastSyncedDistanceMeters || 0;
-    let distanceInc = currentMeters - lastSynced;
-    if (distanceInc < 0) distanceInc = 0;
-
-    console.log(`sync runtime data: runtimeId=${this.data.runtimeId}, inc=${distanceInc}, current=${currentMeters}`);
-
-    callBridge({
-      path: '/trip/runtime',
-      method: 'POST',
-      data: {
-        runtimeId: this.data.runtimeId,
-        distanceIncrement: distanceInc,
-        location
-      }
-    }).then((result) => {
-      if (!isBridgeSuccess(result)) {
-        throw new Error((result && result.msg) || 'sync failed');
-      }
-      this.setData({
-        lastSyncedDistanceMeters: currentMeters
-      });
-    }).catch((err) => {
-      console.error('Data sync failed', err);
-    });
+  onSimulationStop() {
+    return this._simulationDrive?.stop().catch(() => wx.showToast({ title: '连接中断，模拟车将自动停止', icon: 'none' }));
   },
 
   onUnload() {
+    this._runtimeVersion = (this._runtimeVersion || 0) + 1;
+    void this.onSimulationStop();
     this._positionEpoch = (this._positionEpoch || 0) + 1;
     this._positionHidden = true;
     if (this.data.parkingTimer) {
@@ -276,8 +304,11 @@ Page({
   },
 
   onShow() {
+    this.showConfirmedPaymentNotice();
     this._positionHidden = false;
     this.syncVehicleModeState();
+    if (this.data.tripId) void this.fetchTripRuntimeId();
+    if (!this._syncTimer) this.startDataSyncTimer();
     if (this.data.isTracking && !this._locationTimer) {
       this._locationTimer = setInterval(() => {
         this.updateLocation();
@@ -287,6 +318,10 @@ Page({
   },
 
   onHide() {
+    this._runtimeVersion = (this._runtimeVersion || 0) + 1;
+    void this.onSimulationStop();
+    if (this._syncTimer) clearInterval(this._syncTimer);
+    this._syncTimer = null;
     this._positionEpoch = (this._positionEpoch || 0) + 1;
     this._positionHidden = true;
     if (this._locationTimer) {
@@ -295,6 +330,15 @@ Page({
     }
     this._vehicleStatusRequesting = false;
   },
+
+  showConfirmedPaymentNotice() {
+    if (paymentSuccessNotice.take(this.data.tripId, this.data.trackedUgvID, 'active', wx)) {
+      this.setData({ showPaymentSuccess: true });
+    }
+  },
+
+  dismissPaymentSuccess() { this.setData({ showPaymentSuccess: false }); },
+  blockPaymentSuccessTouch() {},
 
   onShareAppMessage() {
     return {};
@@ -340,61 +384,27 @@ Page({
     }
   },
 
-  onTempParkingChange(e) {
-    const isParking = e.detail.value;
-    const now = Date.now();
-
-    if (isParking) {
-      // Start Parking
-      this.setData({
-        isTempParking: true,
-        parkingStartTime: now,
-        currentParkingSessionFee: 0
+  async onTempParkingChange(e) {
+    if (this.data.parkingSubmitting || this.data.isLoading) return;
+    const wasParking = this.data.isTempParking;
+    this.setData({ parkingSubmitting: true, isTempParking: wasParking });
+    try {
+      await this._simulationDrive?.stop();
+      await this.syncTripData();
+      const action = e.detail.value ? 'start' : 'end';
+      const result = await callBridge({
+        path: '/trip/runtime', method: 'POST',
+        data: { runtimeId: this.data.runtimeId, parkingAction: action, operationId: 'park_' + Date.now() + '_' + Math.random().toString(36).slice(2) }
       });
-      wx.setStorageSync('tempParkingState', { tripId: this.data.tripId, isParking: true, startTime: now });
-      this.startParkingTimer();
-
-      this.resumeManualDrivingMode();
-      this.reportParkingAction('start');
-
-    } else {
-      // Stop Parking
-      const finishedSessionFee = parkingSessionCharge(now - this.data.parkingStartTime).amount;
-      
-      this.setData({ 
-        isTempParking: false,
-        accumulatedParkingFee: this.data.accumulatedParkingFee + finishedSessionFee,
-        currentParkingSessionFee: 0
-      });
-      
-      if (this.data.parkingTimer) {
-        clearInterval(this.data.parkingTimer);
-      }
-      wx.removeStorageSync('tempParkingState');
-
-      this.resumeManualDrivingMode();
-      this.reportParkingAction('end');
+      if (!isBridgeSuccess(result)) throw new Error(result.msg || '停车状态更新失败');
+      await this.fetchTripRuntimeId();
+    } catch (error) {
+      this.setData({ isTempParking: wasParking });
+      wx.showToast({ title: error.message || '停车失败，请重试', icon: 'none' });
+      await this.fetchTripRuntimeId();
+    } finally {
+      this.setData({ parkingSubmitting: false });
     }
-  },
-
-  reportParkingAction(action) {
-    if (!this.data.runtimeId) return;
-
-    callBridge({
-      path: '/trip/runtime',
-      method: 'POST',
-      data: {
-        runtimeId: this.data.runtimeId,
-        parkingAction: action
-      }
-    }).then((result) => {
-      if (!isBridgeSuccess(result)) {
-        throw new Error((result && result.msg) || 'parking action failed');
-      }
-      console.log(`Parking status update (${action}) success`);
-    }).catch((err) => {
-      console.error(`Parking status update (${action}) failed`, err);
-    });
   },
 
   startParkingTimer() {
@@ -592,14 +602,15 @@ Page({
     }
 
     if (this._vehicleStatusRequesting) {
-      return;
+      return this._positionRequest;
     }
 
     if (this._positionHidden) return;
     const epoch = this._positionEpoch || 0;
+    if (!this._runtimeReady) return;
     this._vehicleStatusRequesting = true;
 
-    callBridge({
+    this._positionRequest = callBridge({
       path: '/vehicleStatus',
       method: 'GET',
       data: {
@@ -612,7 +623,7 @@ Page({
         if (!vehicle) {
           return;
         }
-        if (vehicle.timestamp === this._lastPositionTimestamp) return;
+        if (vehicle.timestamp === this._lastPositionTimestamp) return true;
         this._lastPositionTimestamp = vehicle.timestamp;
         this.setData({ positionStatusText: '车辆位置已更新' });
 
@@ -676,6 +687,7 @@ Page({
         }
 
         this.setData(updateData);
+        return true;
       }).catch((err) => {
         if (this._positionHidden || epoch !== (this._positionEpoch || 0)) return;
         this.setData({ positionStatusText: '定位暂不可用，请检查网络' });
@@ -685,6 +697,7 @@ Page({
       }).finally(() => {
         if (epoch === (this._positionEpoch || 0)) this._vehicleStatusRequesting = false;
       });
+    return this._positionRequest;
   },
 
   computeDistance(lat1, lng1, lat2, lng2) {
@@ -725,9 +738,23 @@ Page({
     this.setData({ showEndTripModal: false });
   },
 
-  onConfirmEndTrip() {
+  async onConfirmEndTrip() {
+    if (this.data.isLoading || this.data.parkingSubmitting) return;
     this.setData({ showEndTripModal: false, isLoading: true });
 
+    try {
+      await this._simulationDrive?.stop();
+      // Finish any outstanding sync, then flush a fresh snapshot before settlement.
+      if (this._syncPromise) await this._syncPromise;
+      if (this._positionRequest) await this._positionRequest;
+      if (await this.updateLocation() !== true) throw new Error('最后位置尚未同步，请重试结束用车');
+      await this.syncTripData();
+      if (this.data.travelDistanceMeters > this.data.lastSyncedDistanceMeters) await this.syncTripData();
+    } catch (error) {
+      this.setData({ isLoading: false });
+      wx.showModal({ title: '行程尚未同步', content: error.message || '请重试', showCancel: false });
+      return;
+    }
     const totalDistance = this.data.totalDistance;
 
     callBridge({
@@ -771,6 +798,9 @@ Page({
       wx.setStorageSync('lastRouteTrackPoints', routePoints);
       wx.setStorageSync('lastRouteMapCenter', routeCenter);
 
+      wx.removeStorageSync('tempParkingState');
+      wx.removeStorageSync('currentTripInfo');
+      if (this._syncTimer) clearInterval(this._syncTimer);
       wx.showToast({ title: '用车结束', icon: 'success' });
 
       clearInterval(this.data.tripTimer);
@@ -812,7 +842,7 @@ Page({
       showEndTripModal: true
     });
   }
-});
+}));
 
 
 

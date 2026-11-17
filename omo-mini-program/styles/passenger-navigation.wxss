@@ -1,0 +1,149 @@
+/* Scoped navigation geometry. Does not recolor other page content. */
+.page.omo-navigation-page {
+  padding-top: 66px; /* Replaced by display-only capsule measurements on load. */
+}
+.omo-header-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 112.25rpx minmax(0, 1fr) 112.25rpx;
+  align-items: center;
+  justify-items: center;
+  width: 100%;
+  min-height: 154rpx;
+}
+.omo-header-row .omo-header-action {
+  position: relative;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  padding: 0;
+  margin: 0;
+  transform: none;
+  line-height: 0;
+}
+.omo-header-row .omo-header-logo {
+  position: relative;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  transform: none;
+  pointer-events: none;
+}
+.omo-header-row .omo-header-action image {
+  display: block;
+  margin: 0;
+  align-self: center;
+}
+.omo-header-row .omo-header-action.tap-press { opacity: .86; }
+
+.page .omo-bottom-nav {
+  position: fixed;
+  z-index: 30;
+  top: auto;
+  left: 24rpx;
+  right: 24rpx;
+  bottom: calc(16rpx + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: stretch;
+  gap: 8rpx;
+  width: auto;
+  height: 112rpx;
+  margin: 0;
+  padding: 8rpx;
+  box-sizing: border-box;
+  border: 1rpx solid #ffdfcc;
+  border-radius: 56rpx;
+  background: #fff0e4;
+  box-shadow: 0 8rpx 28rpx rgba(185, 85, 26, .10);
+}
+.omo-bottom-nav .omo-nav-item {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: 4rpx;
+  padding: 0;
+  margin: 0;
+  border-radius: 48rpx;
+  color: #68676b;
+}
+.omo-bottom-nav .omo-nav-item-active {
+  background: #fff;
+  color: #ad4300;
+  box-shadow: 0 2rpx 8rpx rgba(185, 85, 26, .05);
+}
+.omo-bottom-nav .omo-nav-icon {
+  display: block;
+  position: relative;
+  width: 44rpx;
+  height: 44rpx;
+  overflow: hidden;
+}
+.omo-bottom-nav .omo-nav-person-head {
+  position: absolute;
+  top: 0;
+  left: 11rpx;
+  width: 22rpx;
+  height: 22rpx;
+}
+.omo-bottom-nav .omo-nav-person-body {
+  position: absolute;
+  top: 26rpx;
+  left: 4rpx;
+  width: 36rpx;
+  height: 36rpx;
+}
+.omo-bottom-nav .omo-nav-label {
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 36rpx;
+  color: inherit;
+}
+.omo-bottom-nav .omo-nav-pressed { opacity: .72; }
+
+/* Shared outer geometry: page-specific wrappers must not add header height. */
+.page.omo-navigation-page .omo-header-shell {
+  margin: 0;
+  padding: 0 12rpx;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  flex-shrink: 0;
+}
+.page.omo-navigation-page .omo-header-row {
+  height: 128rpx;
+  min-height: 128rpx;
+  padding: 0;
+}
+.omo-header-wordmark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 128rpx;
+  overflow: hidden;
+}
+.page.omo-navigation-page .omo-header-logo {
+  width: 350rpx;
+  max-width: 100%;
+  height: 128rpx;
+}
+/* This original PNG includes large transparent top/bottom margins. */
+.page.omo-navigation-page .omo-header-wordmark .top-logo {
+  width: 310rpx;
+  height: 229.44rpx;
+}
+.page.omo-navigation-page .omo-header-action {
+  min-height: 88rpx;
+}

@@ -1,0 +1,69 @@
+/* 2026-11-16 passenger reference palette. Imported by the seven opted-in pages only. */
+page { background: #fffbf8; }
+.omo-visual.page {
+  --omo-orange: #ff6a00;
+  --omo-orange-text: #ad4300;
+  --omo-peach: #fff3e9;
+  --omo-line: #ffdfcc;
+  --omo-frame-color: #ffc08f;
+  --omo-frame-width: 4rpx;
+  --omo-control-width: 2rpx;
+  --omo-ink: #20232b;
+  --omo-muted: #68676b;
+  --omo-shadow: 0 10rpx 28rpx rgba(185, 85, 26, .07);
+  --omo-action: linear-gradient(135deg, #ffad26 0%, #ff870a 48%, #ff6800 100%);
+  color: var(--omo-ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: #fffbf8;
+  line-height: 1.5;
+}
+.omo-visual text, .omo-visual input, .omo-visual button { font-family: inherit; }
+.omo-visual .omo-panel {
+  background: #fff;
+  border: var(--omo-frame-width) solid var(--omo-frame-color);
+  border-radius: 30rpx;
+  box-shadow: var(--omo-shadow);
+}
+.omo-visual .omo-primary, .omo-visual .omo-secondary {
+  box-sizing: border-box;
+  min-height: 96rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 28rpx;
+  padding: 22rpx 24rpx;
+  transition: transform 140ms ease-out, opacity 140ms ease-out;
+}
+.omo-visual .omo-primary {
+  background: var(--omo-action);
+  border: 1rpx solid transparent;
+  box-shadow: 0 10rpx 22rpx rgba(230, 104, 12, .13);
+}
+.omo-visual .omo-secondary {
+  background: #fff;
+  border: var(--omo-control-width) solid var(--omo-orange);
+  box-shadow: none;
+}
+.omo-visual .omo-primary text, .omo-visual .omo-secondary text {
+  font-size: 38rpx;
+  line-height: 1.4;
+  color: var(--omo-ink);
+  font-weight: 700;
+}
+.omo-visual .omo-pressed, .omo-visual .tap-press,
+.omo-visual .home-primary-pressed, .omo-visual .home-secondary-pressed,
+.omo-visual .btn-press, .omo-visual .card-press {
+  transform: scale(.985);
+  opacity: .86;
+}
+.omo-visual .omo-field:focus-within { border-color: var(--omo-orange); }
+.omo-visual .omo-field input { min-width: 0; flex-shrink: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .omo-visual, .omo-visual view, .omo-visual image, .omo-visual button {
+    animation: none;
+    transition: none;
+  }
+  .omo-visual .omo-pressed, .omo-visual .tap-press,
+  .omo-visual .home-primary-pressed, .omo-visual .home-secondary-pressed,
+  .omo-visual .btn-press, .omo-visual .card-press { transform: none; }
+}

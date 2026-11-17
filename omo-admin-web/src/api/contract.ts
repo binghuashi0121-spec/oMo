@@ -1,4 +1,5 @@
 import type {
+  DataCategoryFilter,
   FinanceSummary,
   Order,
   OrderQuery,
@@ -18,18 +19,19 @@ export interface AdminApi {
   logout(): Promise<void>;
   me(): Promise<SessionInfo>;
   changePassword(input: { currentPassword: string; newPassword: string }): Promise<void>;
-  overview(scenicAreaId?: string): Promise<OverviewSummary>;
+  overview(scenicAreaId?: string, dataCategory?: DataCategoryFilter): Promise<OverviewSummary>;
   scenicAreas(): Promise<ScenicArea[]>;
   mapVehicles(scenicAreaId: string): Promise<Vehicle[]>;
   orders(query: OrderQuery): Promise<PageResult<Order>>;
   order(id: string): Promise<Order>;
   addOrderNote(id: string, content: string): Promise<Order>;
-  financeSummary(scenicAreaId?: string): Promise<FinanceSummary>;
+  deleteOrderNote(id: string, noteId: string): Promise<Order>;
+  financeSummary(scenicAreaId?: string, dataCategory?: DataCategoryFilter): Promise<FinanceSummary>;
   settlements(query: SettlementQuery): Promise<PageResult<Settlement>>;
   settlement(id: string): Promise<Settlement>;
   adjustSettlement(id: string, input: { type: 'charge' | 'credit'; amountCents: number; reason: string; idempotencyKey: string }): Promise<Settlement>;
   reverseAdjustment(settlementId: string, adjustmentId: string, reason: string, idempotencyKey: string): Promise<Settlement>;
-  systemHealth(scenicAreaId?: string): Promise<SystemHealth>;
+  systemHealth(scenicAreaId?: string, dataCategory?: DataCategoryFilter): Promise<SystemHealth>;
   setMockHealthScenario?(level: 'healthy' | 'degraded' | 'critical'): Promise<SystemHealth>;
   sendVehicleCommand(input: {
     scenicAreaId: string;

@@ -2,6 +2,7 @@ const { createHash } = require('node:crypto');
 const { runTransaction } = require('./transactionDb');
 const { parkingCharges, PRICING_VERSION } = require('./tripPricing');
 const billing = require('./billingEvidence');
+const { acceptanceLimits, acceptancePolicy, KIND: ACCEPTANCE_KIND, reference } = require('./paymentAcceptance');
 
 const RULES_VERSION = 'deposit200-cap200-v1';
 const DEPOSIT_FEN = 20000;
@@ -35,14 +36,16 @@ function settlementAmounts(trip, runtime, now) {
   return { minutes, timeFen, distanceFen, parkingFen, rawFen, totalFen, capDiscountFen: rawFen - totalFen, refundFen: DEPOSIT_FEN - totalFen, extraPayFen: 0 };
 }
 
-function createPaymentService({ db, provider, env = process.env, now = Date.now, isVehicleControlReady = () => false, identityReady = false }) {
+function createPaymentService({ db, provider, env = process.env, now = Date.now, isVehicleControlReady = () => false, identityReady = false, acceptanceOnly = false }) {
   const processingEnabled = provider.enabled === true && env.WECHAT_PAY_LIVE_APPROVED === 'true' && env.WECHAT_PAY_RULES_VERSION === RULES_VERSION;
-  const enabled = processingEnabled && identityReady && env.WECHAT_PAY_ACCEPT_NEW_ORDERS === 'true';
+  const enabled = !acceptanceOnly && processingEnabled && identityReady && env.WECHAT_PAY_ACCEPT_NEW_ORDERS === 'true';
+  const allowedKind = record => !acceptanceOnly || record?.kind === ACCEPTANCE_KIND;
+  const sweepScope = acceptanceOnly ? { kind: ACCEPTANCE_KIND } : {};
   const lockId = openid => hash(`${env.TCB_ENV}:${openid}`);
   const ready = () => { if (!processingEnabled) throw error('PAYMENT_DISABLED', '真实支付尚未完成配置与验收'); };
   const owned = async (paymentId, openid) => {
     const p = await read(db, 'payment_orders', paymentId);
-    if (!p || p.openid !== openid) throw error('PAYMENT_NOT_FOUND', '支付单不存在');
+    if (!p || !allowedKind(p) || p.openid !== openid) throw error('PAYMENT_NOT_FOUND', '支付单不存在');
     return p;
   };
   async function clearUser(tx, p) {
@@ -58,7 +61,7 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
       return refundId;
     }
     await tx.collection('payment_refunds').doc(refundId).set({ paymentId: p._id, tripId: p.tripId || '', scenicAreaId: p.scenicAreaId,
-      outTradeNo: p.outTradeNo, outRefundNo: refundId, transactionId: p.transactionId, amountFen, totalFen: p.amountFen,
+      kind: p.kind || 'deposit', campaignId: p.campaignId || '', outTradeNo: p.outTradeNo, outRefundNo: refundId, transactionId: p.transactionId, amountFen, totalFen: p.amountFen,
       status: 'requested', reason, createdAt: new Date(now()), updatedAt: new Date(now()), nextAttemptAt: now() });
     await tx.collection('payment_orders').doc(p._id).update({ refundId, refundStatus: 'requested', updatedAt: new Date(now()) });
     return refundId;
@@ -70,7 +73,7 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
     if (!/^[A-Za-z0-9_-]{8,80}$/.test(idempotencyKey || '') || !/^[A-Za-z0-9_-]{1,64}$/.test(ugvID || '')) throw error('PAYMENT_INVALID_INPUT');
     const paymentId = `P${hash(`${env.TCB_ENV}:${openid}:${idempotencyKey}`)}`;
     let p = await read(db, 'payment_orders', paymentId);
-    if (p && (p.openid !== openid || p.ugvID !== ugvID)) throw error('PAYMENT_IDEMPOTENCY_CONFLICT');
+    if (p && (p.kind === ACCEPTANCE_KIND || p.openid !== openid || p.ugvID !== ugvID)) throw error('PAYMENT_IDEMPOTENCY_CONFLICT');
     if (!p) {
       const old = await db.collection('trips').where({ openid, status: db.command.in(['active', 'waiting_pickup', 'ongoing']) }).limit(1).get();
       if (old.data?.length) throw error('PAYMENT_ACTIVE_TRIP', '请先处理未结束行程');
@@ -78,7 +81,7 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
       if (!vehicle) throw error('PAYMENT_VEHICLE_UNAVAILABLE');
       await runTransaction(db, async tx => {
         const existing = await read(tx, 'payment_orders', paymentId);
-        if (existing) { if (existing.openid !== openid || existing.ugvID !== ugvID) throw error('PAYMENT_IDEMPOTENCY_CONFLICT'); return; }
+        if (existing) { if (existing.kind === ACCEPTANCE_KIND || existing.openid !== openid || existing.ugvID !== ugvID) throw error('PAYMENT_IDEMPOTENCY_CONFLICT'); return; }
         const lock = await read(tx, 'payment_customer_locks', lockId(openid));
         if (lock?.paymentId) throw error('PAYMENT_PENDING_EXISTS', '请先恢复或取消上一笔支付');
         const v = await read(tx, 'vehicles', vehicle._id);
@@ -94,21 +97,105 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
       });
       p = await owned(paymentId, openid);
     }
+    return prepare(p, openid);
+  }
+  function acceptanceReady(openid) {
+    ready();
+    if (!identityReady) throw error('PAYMENT_IDENTITY_REQUIRED');
+    const policy = acceptancePolicy(env, now());
+    if (!policy.users.includes(openid)) throw error('PAYMENT_ACCEPTANCE_FORBIDDEN', '当前账号未获支付验收授权');
+    return policy;
+  }
+  async function createAcceptance({ openid, idempotencyKey }) {
+    const policy = acceptanceReady(openid);
+    if (!/^[A-Za-z0-9_-]{8,80}$/.test(idempotencyKey || '')) throw error('PAYMENT_INVALID_INPUT');
+    const id = `P${hash(`${env.TCB_ENV}:acceptance:${policy.id}:${openid}:${idempotencyKey}`)}`;
+    await runTransaction(db, async tx => {
+      const existing = await read(tx, 'payment_orders', id);
+      if (existing) {
+        if (existing.kind !== ACCEPTANCE_KIND || existing.openid !== openid || existing.campaignId !== policy.id) throw error('PAYMENT_IDEMPOTENCY_CONFLICT');
+        if (existing.amountFen !== policy.amountFen) throw error('PAYMENT_ACCEPTANCE_POLICY_CHANGED');
+        return;
+      }
+      const campaign = await read(tx, 'payment_acceptance_campaigns', policy.id);
+      if (campaign && campaign.fingerprint !== policy.fingerprint) throw error('PAYMENT_ACCEPTANCE_POLICY_CHANGED');
+      const campaignAmountFen = campaign?.amountFen ?? DEPOSIT_FEN;
+      const totalAmountFen = campaign?.totalAmountFen ?? Number(campaign?.orderCount || 0) * campaignAmountFen;
+      if (campaign && (campaignAmountFen !== policy.amountFen ||
+          (campaign.maximumTotalFen ?? 40000) !== policy.maximumTotalFen)) throw error('PAYMENT_ACCEPTANCE_POLICY_CHANGED');
+      if (!Number.isSafeInteger(totalAmountFen) || totalAmountFen < 0 || campaign?.orderCount >= policy.maximumOrders ||
+          totalAmountFen + policy.amountFen > policy.maximumTotalFen) throw error('PAYMENT_ACCEPTANCE_LIMIT', `本次授权最多两笔，共${policy.maximumTotalFen / 100}元`);
+      if (campaign?.lastPaymentId) {
+        const prior = await read(tx, 'payment_orders', campaign.lastPaymentId);
+        if (prior?.refundStatus !== 'success' || campaign.receiptPaymentId !== prior._id) throw error('PAYMENT_ACCEPTANCE_RECEIPT_REQUIRED', '上一笔须退款成功且由付款人核对到账');
+      }
+      const lock = await read(tx, 'payment_customer_locks', lockId(openid));
+      if (lock?.paymentId) throw error('PAYMENT_PENDING_EXISTS', '请先处理上一笔付款');
+      const data = { idempotencyKey, provider: 'wechat', kind: ACCEPTANCE_KIND, status: 'pending', fulfillmentStatus: 'acceptance_only',
+        campaignId: policy.id, authorizationRef: policy.authorizationRef, openid, scenicAreaId: 'payment_acceptance', outTradeNo: id,
+        appId: provider.appId, mchId: provider.mchId, amountFen: policy.amountFen, currency: 'CNY', rulesVersion: RULES_VERSION,
+        createdAt: new Date(now()), updatedAt: new Date(now()), expiresAt: Math.min(now() + TIMEOUT_MS, policy.expiresAt), nextAttemptAt: now() + 30000 };
+      await tx.collection('payment_orders').doc(id).set(data);
+      await tx.collection('payment_customer_locks').doc(lockId(openid)).set({ paymentId: id, updatedAt: new Date(now()) });
+      await tx.collection('payment_acceptance_campaigns').doc(policy.id).set({
+        fingerprint: policy.fingerprint, authorizationRef: policy.authorizationRef, expiresAt: policy.expiresAt,
+        amountFen: policy.amountFen, maximumOrders: policy.maximumOrders, maximumTotalFen: policy.maximumTotalFen,
+        totalAmountFen: totalAmountFen + policy.amountFen,
+        orderCount: Number(campaign?.orderCount || 0) + 1, lastPaymentId: id,
+        receiptPaymentId: campaign?.receiptPaymentId || '', receiptEvidenceRef: campaign?.receiptEvidenceRef || '', updatedAt: new Date(now()) });
+    });
+    return prepare(await owned(id, openid), openid);
+  }
+  // Uses current allowlist for recovery, without requiring new orders to remain enabled.
+  function acceptanceReader(openid) {
+    ready();
+    if (env.TCB_ENV !== 'omo-platform-staging-d5a30d0fd8f' || !String(env.PAYMENT_ACCEPTANCE_OPENIDS || '').split(',').map(s => s.trim()).includes(openid)) throw error('PAYMENT_ACCEPTANCE_FORBIDDEN');
+  }
+  async function acceptanceOwned(id, openid) {
+    acceptanceReader(openid);
+    const p = await owned(id, openid);
+    if (p.kind !== ACCEPTANCE_KIND) throw error('PAYMENT_NOT_FOUND');
+    return p;
+  }
+  async function acceptanceActive(openid) {
+    acceptanceReader(openid);
+    const records = await db.collection('payment_orders').where({ openid, kind: ACCEPTANCE_KIND }).orderBy('createdAt', 'desc').limit(1).get();
+    return records.data?.[0] ? view(records.data[0]) : null;
+  }
+  // Backend operator only; intentionally has NO HTTP or mini-program endpoint.
+  // Evidence is the payer's confirmation, not a claim that WeChat status proves receipt.
+  async function acknowledgeAcceptanceReceipt({ paymentId, evidenceRef, operatorRef }) {
+    if (env.TCB_ENV !== 'omo-platform-staging-d5a30d0fd8f' || !reference(evidenceRef) || !reference(operatorRef)) throw error('PAYMENT_INVALID_INPUT');
+    await runTransaction(db, async tx => {
+      const p = await read(tx, 'payment_orders', paymentId);
+      const r = p?.refundId && await read(tx, 'payment_refunds', p.refundId);
+      if (p?.kind !== ACCEPTANCE_KIND || p.status !== 'success' || p.refundStatus !== 'success' || r?.status !== 'success' || r.amountFen !== p.amountFen) throw error('PAYMENT_ACCEPTANCE_RECEIPT_REQUIRED');
+      if (p.receiptConfirmedAt) {
+        if (p.receiptEvidenceRef !== evidenceRef || p.receiptOperatorRef !== operatorRef) throw error('PAYMENT_ACCEPTANCE_RECEIPT_CONFLICT');
+        return;
+      }
+      const c = await read(tx, 'payment_acceptance_campaigns', p.campaignId);
+      if (c?.lastPaymentId !== paymentId) throw error('PAYMENT_ACCEPTANCE_POLICY_CHANGED');
+      await tx.collection('payment_acceptance_campaigns').doc(p.campaignId).update({ receiptPaymentId: paymentId, receiptEvidenceRef: evidenceRef,
+        receiptOperatorRef: operatorRef, receiptConfirmedAt: new Date(now()) });
+      await tx.collection('payment_orders').doc(paymentId).update({ receiptEvidenceRef: evidenceRef, receiptOperatorRef: operatorRef, receiptConfirmedAt: new Date(now()) });
+    });
+  }
+  async function prepare(p, openid) {
     if (p.status === 'pending' && !p.prepayId && !p.cancelRequestedAt && now() < p.expiresAt) {
-      // A transport failure is unknown, never proof of non-payment. Retry the SAME out_trade_no.
       const response = await provider.createJsapi({ outTradeNo: p.outTradeNo, amountFen: p.amountFen, openid,
-        description: 'oMo用车押金（单次费用最高200元）', expiresAt: p.expiresAt });
+        description: p.kind === ACCEPTANCE_KIND ? `oMo支付验收（${p.amountFen / 100}元，自动全额退款）` : 'oMo用车押金（单次费用最高200元）', expiresAt: p.expiresAt });
       if (!response.prepay_id) throw error('PAYMENT_PREPAY_INVALID');
       await runTransaction(db, async tx => {
-        const latest = await read(tx, 'payment_orders', paymentId);
-        if (latest.status === 'pending' && !latest.cancelRequestedAt) await tx.collection('payment_orders').doc(paymentId).update({ prepayId: response.prepay_id });
+        const latest = await read(tx, 'payment_orders', p._id);
+        if (latest.status === 'pending' && !latest.cancelRequestedAt) await tx.collection('payment_orders').doc(p._id).update({ prepayId: response.prepay_id });
       });
     }
-    return view(await owned(paymentId, openid));
+    return view(await owned(p._id, openid));
   }
   async function view(p) {
-    const trip = p.tripId ? await read(db, 'trips', p.tripId) : null;
-    return { paymentId: p._id, status: p.status, ugvID: p.ugvID, amountFen: p.amountFen, expiresAt: p.expiresAt,
+    const trip = p.kind !== ACCEPTANCE_KIND && p.tripId ? await read(db, 'trips', p.tripId) : null;
+    return { paymentId: p._id, kind: p.kind || 'deposit', receiptConfirmedAt: p.receiptConfirmedAt || null, status: p.status, ugvID: p.ugvID, amountFen: p.amountFen, expiresAt: p.expiresAt,
       fulfillmentStatus: p.fulfillmentStatus, refundStatus: p.refundStatus || null, refundId: p.refundId || null,
       tripId: p.tripId || '', trip: trip ? { tripId: trip._id, runtimeId: trip.runtimeId, ugvID: trip.ugvID, status: trip.status, startTime: trip.startTime, waitStartTime: trip.waitStartTime, orderNo: trip.orderNo, paymentId: p._id, paymentProvider: 'wechat' } : null,
       clientPayment: p.status === 'pending' && p.prepayId && !p.cancelRequestedAt && now() < p.expiresAt ? provider.buildClientPayment(p.prepayId) : null };
@@ -122,7 +209,7 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
     const id = resource.out_trade_no;
     await runTransaction(db, async tx => {
       const p = await read(tx, 'payment_orders', id);
-      if (!p) throw error('PAYMENT_NOT_FOUND');
+      if (!p || !allowedKind(p)) throw error('PAYMENT_NOT_FOUND');
       assertTransaction(p, resource);
       if (p.status === 'success') {
         if (p.transactionId !== resource.transaction_id) throw error('PAYMENT_TRANSACTION_MISMATCH');
@@ -132,6 +219,14 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
       const mapped = await read(tx, 'payment_transactions', transactionKey);
       if (mapped && mapped.paymentId !== id) throw error('PAYMENT_TRANSACTION_MISMATCH');
       await tx.collection('payment_transactions').doc(transactionKey).set({ paymentId: id, transactionId: resource.transaction_id, mchId: p.mchId });
+      if (p.kind === ACCEPTANCE_KIND) {
+        const paid = { ...p, status: 'success', transactionId: resource.transaction_id };
+        await tx.collection('payment_orders').doc(id).update({ status: 'success', transactionId: resource.transaction_id,
+          payerAmountFen: resource.amount.payer_total, paidAt: resource.success_time || new Date(now()).toISOString(),
+          fulfillmentStatus: 'refund_pending', updatedAt: new Date(now()), nextAttemptAt: Number.MAX_SAFE_INTEGER });
+        await queueRefund(tx, paid, p.amountFen, '支付验收，全额退款，不提供用车服务');
+        return;
+      }
       const v = await read(tx, 'vehicles', p.vehicleId);
       const canFulfill = p.status === 'pending' && !p.cancelRequestedAt && now() < p.expiresAt &&
         v?.activeReservationId === id && !v.activeOrderId && vehicleUsable(v, now()) && isVehicleControlReady(p.ugvID);
@@ -174,7 +269,7 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
       const current = await read(tx, 'payment_orders', p._id);
       if (current.status !== 'pending') return;
       await tx.collection('payment_orders').doc(p._id).update({ status: 'closed', fulfillmentStatus: 'closed', closedAt: new Date(now()) });
-      const v = await read(tx, 'vehicles', p.vehicleId);
+      const v = p.kind === ACCEPTANCE_KIND ? null : await read(tx, 'vehicles', p.vehicleId);
       if (v?.activeReservationId === p._id) await tx.collection('vehicles').doc(p.vehicleId).update({ activeReservationId: null, reservationExpiresAt: null });
       await clearUser(tx, p);
     });
@@ -186,7 +281,7 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
       if (latest.status === 'pending') await tx.collection('payment_orders').doc(paymentId).update({ cancelRequestedAt: new Date(now()) });
     });
     p = await owned(paymentId, openid);
-    if (p.status === 'success') { if (p.tripId) await cancelTrip(p.tripId, openid); return view(await owned(paymentId, openid)); }
+    if (p.status === 'success') { if (p.kind !== ACCEPTANCE_KIND && p.tripId) await cancelTrip(p.tripId, openid); return view(await owned(paymentId, openid)); }
     if (p.status === 'closed') return view(p);
     try {
       const result = await provider.queryPayment(p.outTradeNo);
@@ -209,7 +304,7 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
     await runTransaction(db, async tx => {
       const r = await read(tx, 'payment_refunds', id);
       const p = r && await read(tx, 'payment_orders', r.paymentId);
-      if (!r || !p || resource.out_trade_no !== p.outTradeNo || resource.transaction_id !== p.transactionId ||
+      if (!r || !p || !allowedKind(r) || !allowedKind(p) || resource.out_trade_no !== p.outTradeNo || resource.transaction_id !== p.transactionId ||
           (resource.mchid && resource.mchid !== p.mchId) || resource.amount?.refund !== r.amountFen || resource.amount?.total !== p.amountFen ||
           (resource.amount.currency && resource.amount.currency !== 'CNY') || !resource.refund_id) throw error('REFUND_TRANSACTION_MISMATCH');
       const status = ({ SUCCESS: 'success', PROCESSING: 'processing', ABNORMAL: 'failed', CLOSED: 'closed' })[resource.refund_status || resource.status];
@@ -217,7 +312,7 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
       if (r.status === 'success' || (['failed', 'closed'].includes(r.status) && status === 'processing')) return;
       await tx.collection('payment_refunds').doc(id).update({ status, refundId: resource.refund_id, successAt: resource.success_time || null, updatedAt: new Date(now()), nextAttemptAt: Math.max(Number(r.nextAttemptAt || 0), now() + 60000) });
       await tx.collection('payment_orders').doc(p._id).update({ refundStatus: status, ...(p.fulfillmentStatus === 'refund_pending' && status === 'success' ? { fulfillmentStatus: 'refunded' } : {}) });
-      if (p.tripId) {
+      if (p.kind !== ACCEPTANCE_KIND && p.tripId) {
         const trip = await read(tx, 'trips', p.tripId);
         if (trip?.settleId) await tx.collection('trip_settlements').doc(trip.settleId).update({ refundStatus: status, refundId: id,
           settlementStatus: status === 'success' ? 'refunded' : ['failed', 'closed'].includes(status) ? 'refund_failed' : 'refund_pending',
@@ -231,6 +326,7 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
     const r = await runTransaction(db, async tx => {
       const current = await read(tx, 'payment_refunds', id);
       if (!current || ['success', 'closed'].includes(current.status) || current.nextAttemptAt > now()) return null;
+      if (acceptanceOnly && (!allowedKind(current) || !allowedKind(await read(tx, 'payment_orders', current.paymentId)))) return null;
       const attempts = Number(current.attempts || 0) + 1;
       // Single durable lease per refund, across workers and front-end reconciliation.
       const delay = attempts <= 5 ? 60000 : Math.min(30, 5 * 2 ** (attempts - 6)) * 60000;
@@ -252,7 +348,7 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
   async function assertPaidTrip(trip, tx = db) {
     ready();
     const p = trip?.paymentId && await read(tx, 'payment_orders', trip.paymentId);
-    if (!p || p.status !== 'success' || p.fulfillmentStatus !== 'ready' || p.refundId || p.tripId !== trip._id || p.openid !== trip.openid || p.ugvID !== trip.ugvID || p.amountFen !== DEPOSIT_FEN) throw error('PAYMENT_REQUIRED', '服务端尚未确认有效付款');
+    if (!p || p.kind === ACCEPTANCE_KIND || p.status !== 'success' || p.fulfillmentStatus !== 'ready' || p.refundId || p.tripId !== trip._id || p.openid !== trip.openid || p.ugvID !== trip.ugvID || p.amountFen !== DEPOSIT_FEN) throw error('PAYMENT_REQUIRED', '服务端尚未确认有效付款');
     return p;
   }
   async function claimInitialCommand(tripId, openid) {
@@ -401,23 +497,31 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
     sweeping = true;
     try {
       // Order by retry time, then move every attempted record back: errors cannot starve later records.
-      const pending = await db.collection('payment_orders').where({ status: db.command.in(['pending', 'success']), nextAttemptAt: db.command.lte(now()) }).orderBy('nextAttemptAt', 'asc').limit(50).get();
+      const pending = await db.collection('payment_orders').where({ ...sweepScope, status: db.command.in(['pending', 'success']), nextAttemptAt: db.command.lte(now()) }).orderBy('nextAttemptAt', 'asc').limit(50).get();
       for (const p of pending.data || []) {
         await db.collection('payment_orders').doc(p._id).update({ nextAttemptAt: now() + 60000 });
         try {
           if (p.status === 'pending') { if (now() >= p.expiresAt || p.cancelRequestedAt) await close(p._id, p.openid); else await sync(p._id, p.openid); }
-          else if (p.fulfillmentStatus === 'ready' && now() > p.pickupExpiresAt) {
+          else if (!acceptanceOnly && p.fulfillmentStatus === 'ready' && now() > p.pickupExpiresAt) {
             const trip = await read(db, 'trips', p.tripId);
             if (trip?.status === 'waiting_pickup') await cancelTrip(p.tripId, p.openid);
           }
         } catch (err) { console.warn('[PAYMENT] reconciliation deferred', { code: err.code || 'NETWORK_OR_VERIFY_ERROR' }); }
       }
-      const refunds = await db.collection('payment_refunds').where({ status: db.command.in(['requested', 'processing', 'failed']), nextAttemptAt: db.command.lte(now()) }).orderBy('nextAttemptAt', 'asc').limit(50).get();
+      const refunds = await db.collection('payment_refunds').where({ ...sweepScope, status: db.command.in(['requested', 'processing', 'failed']), nextAttemptAt: db.command.lte(now()) }).orderBy('nextAttemptAt', 'asc').limit(50).get();
       for (const r of refunds.data || []) { try { await processRefund(r._id); } catch {} }
     } finally { sweeping = false; }
   }
   return { enabled, processingEnabled, config: () => ({ enabled, depositAmountFen: DEPOSIT_FEN, maximumFeeFen: DEPOSIT_FEN, timeoutSeconds: TIMEOUT_MS / 1000, supplementsEnabled: false }),
-    async retry(paymentId, openid) { const p = await owned(paymentId, openid); return create({ openid, ugvID: p.ugvID, idempotencyKey: p.idempotencyKey }); },
+    async retry(paymentId, openid) { const p = await owned(paymentId, openid); return p.kind === ACCEPTANCE_KIND ? createAcceptance({ openid, idempotencyKey: p.idempotencyKey }) : create({ openid, ugvID: p.ugvID, idempotencyKey: p.idempotencyKey }); },
+    acceptanceConfig(openid) {
+      let limits;
+      try { limits = acceptanceLimits(env); } catch { return { enabled: false, amountFen: null, maximumOrders: 2, maximumTotalFen: null }; }
+      let enabled = false;
+      try { acceptanceReady(openid); enabled = true; } catch {}
+      return { enabled, ...limits };
+    },
+    createAcceptance, acceptanceOwned, acceptanceActive, acknowledgeAcceptanceReceipt,
     create, view, owned, active, sync, close, applyPayment, applyRefund, processRefund, assertPaidTrip, claimInitialCommand, startTrip, recordMeterSample, updateRuntime, cancelTrip, endTrip, sweep,
     supplement: () => { throw error('PAYMENT_SUPPLEMENT_DISABLED', '本期费用上限200元，不收取补款'); } };
 }

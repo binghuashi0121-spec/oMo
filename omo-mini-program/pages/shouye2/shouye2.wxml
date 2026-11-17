@@ -1,4 +1,4 @@
-<view class="oMo-flex-col oMo-justify-start oMo-relative page {{showLoginMask ? 'blurred' : ''}}" bindtap="onFirstTapAnywhere">
+<view class="omo-visual oMo-flex-col oMo-justify-start oMo-relative page {{showLoginMask ? 'blurred' : ''}}" bindtap="onFirstTapAnywhere">
   <view wx:if="{{simulationAvailable}}" style="position:fixed;top:240rpx;left:36rpx;z-index:20;background:#fff4e8;border-radius:16rpx;padding:16rpx;" catchtap="prepareSimulation">
     <text>准备模拟车辆 · 测试环境</text>
   </view>
@@ -19,7 +19,7 @@
           show-location="true"
         ></map>
         <view wx:if="{{positionStatusText}}" style="position:absolute;left:16rpx;top:16rpx;background:rgba(255,255,255,.94);padding:8rpx 16rpx;border-radius:10rpx;font-size:22rpx;color:#555;pointer-events:none;">{{positionStatusText}}</view>
-        <view wx:if="{{selectedCar}}" class="car-status-panel">
+        <view wx:if="{{selectedCar}}" class="car-status-panel omo-panel">
           <view class="car-status-row">
             <text class="car-status-label">车型</text>
             <text class="car-status-value">{{selectedCar.model}}</text>
@@ -36,32 +36,23 @@
       </view>
     </view>
   </view>
-  <view class="oMo-flex-col oMo-justify-start oMo-items-center text-wrapper pos" bindtap="onScanCode">
-    <text class="font">即时用车</text>
+  <view class="oMo-flex-col oMo-justify-start oMo-items-center text-wrapper pos omo-secondary" role="button" aria-label="扫码用车" hover-class="home-secondary-pressed" bindtap="onScanCode">
+    <text class="font">扫码用车</text>
   </view>
-  <view class="oMo-flex-col oMo-justify-start oMo-items-center text-wrapper_2 pos_2" bindtap="onClick_1">
+  <view class="oMo-flex-col oMo-justify-start oMo-items-center text-wrapper_2 pos_2 omo-primary" role="button" aria-label="快捷叫车" hover-class="home-primary-pressed" bindtap="onClick_1">
     <text class="font text">快捷叫车</text>
   </view>
-  <view class="oMo-flex-row equal-division section_2">
-    <view class="oMo-flex-col oMo-items-center group group_1">
-      <image
-        class="image"
-        src="../../pictures/shouye/smallhouse.png"
-      />
-      <text class="font_2 text_2 mt-7">首页</text>
+  <view class="omo-bottom-nav">
+    <view class="omo-nav-item omo-nav-item-active" hover-class="omo-nav-pressed" role="button" aria-label="首页，当前页面">
+      <image class="omo-nav-icon" src="../../pictures/shouye/smallhouse.png" mode="aspectFit" />
+      <text class="omo-nav-label">首页</text>
     </view>
-    <view class="oMo-flex-col group group_4 ml-5" bindtap="onClick_2" hover-class="tap-press">
-      <image
-        class="oMo-shrink-0 oMo-self-center image_2"
-        src="../../pictures/shouye/wode1.png"
-      />
-      <view class="oMo-flex-col oMo-justify-start oMo-items-center oMo-self-stretch oMo-relative group_2">
-        <text class="font_2 text_3">我的</text>
-        <image
-          class="image_3 pos_3"
-          src="../../pictures/shouye/wode2.png"
-        />
+    <view class="omo-nav-item" bindtap="onClick_2" hover-class="omo-nav-pressed" role="button" aria-label="我的">
+      <view class="omo-nav-icon">
+        <image class="omo-nav-person-head" src="../../pictures/shouye/wode1.png" mode="aspectFit" />
+        <image class="omo-nav-person-body" src="../../pictures/shouye/wode2.png" mode="aspectFit" />
       </view>
+      <text class="omo-nav-label">我的</text>
     </view>
   </view>
   <view

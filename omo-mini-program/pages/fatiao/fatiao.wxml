@@ -1,18 +1,14 @@
-<view class="oMo-flex-col page">
-  <view class="oMo-flex-col section">
-    <view class="oMo-flex-col oMo-justify-start oMo-items-start oMo-self-stretch">
-      <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper" bind:tap="onClick" hover-class="tap-press">
+<view class="omo-visual omo-account omo-legal-menu omo-navigation-page oMo-flex-col page" style="padding-top: {{omoNavigationTop}}px;">
+  <view class="omo-header-shell"><view class="omo-header-row"><view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper" bind:tap="onClick" hover-class="tap-press">
         <image
           class="image"
           src="../../pictures/fatiao/back.png"
-        />
-      </view>
-    </view>
-    <image
-      class="oMo-self-center image_2"
+         mode="aspectFit" />
+      </view><view class="omo-header-wordmark"><image
+      class="omo-header-logo oMo-self-center image_2"
       src="../../pictures/fatiao/oMo_logo.png"
-    />
-  </view>
+     mode="aspectFit" /></view><view></view></view></view>
+  <text class="omo-page-title">法律条款与隐私政策</text>
   <view class="oMo-flex-col oMo-mt-30">
     <view class="oMo-flex-row oMo-justify-between section_2" bind:tap="onClick_1" hover-class="tap-press">
       <view class="oMo-flex-row oMo-items-center oMo-self-center">

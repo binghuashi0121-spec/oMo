@@ -1,3 +1,5 @@
+@import "../../styles/passenger-navigation.wxss";
+@import "../../styles/passenger-visual.wxss";
 .mt-238 {
   margin-top: 454.2rpx;
 }
@@ -201,3 +203,33 @@
   transform: translateX(100vw);
   opacity: 0;
 }
+
+
+/* Seven-page orange/white visual refresh, 2026-11-16. */
+
+.page { padding: 150rpx 20rpx calc(28rpx + env(safe-area-inset-bottom)); min-height: 100vh; height: auto; overflow: visible; }
+.group { padding: 0; }
+.group > .oMo-flex-row { padding: 40rpx 16rpx 0; height: 170rpx; }
+.top-logo { top: 85rpx; width: 310rpx; pointer-events: none; }
+.image-wrapper, .image-wrapper_2 { padding: 20rpx; margin: 0; width: 110.69rpx; height: 97.33rpx; background: #fbf0e6; }
+.image { width: 45.8rpx; height: 45.8rpx; }
+.map-section { margin-top: 0; }
+.map-frame { width: 100%; height: clamp(480rpx, calc(100vh - 640rpx), 920rpx); border: 2rpx solid var(--omo-line); border-radius: 36rpx; }
+.car-status-panel { top: 24rpx; right: 18rpx; min-width: 260rpx; max-width: 350rpx; padding: 16rpx 20rpx; }
+.car-status-row { justify-content: space-between; gap: 18rpx; padding: 10rpx 0; margin: 0; border-bottom: 1rpx solid #f5e8df; }
+.car-status-row:last-child { border-bottom: 0; }
+.car-status-label { color: var(--omo-ink); font-size: 24rpx; font-weight: 400; }
+.car-status-value { color: var(--omo-ink); font-size: 26rpx; flex-shrink: 1; overflow-wrap: anywhere; text-align: right; }
+.section_2 { margin: 24rpx 0 0; padding: 28rpx; align-items: center; min-height: 108rpx; }
+.section_3 { margin: 0; align-self: center; background: var(--omo-orange); width: 16rpx; height: 16rpx; border: 0; box-shadow: none; }
+.pickup-text { flex: 1; min-width: 0; max-width: none; flex-shrink: 1; margin-left: 24rpx; font-size: 34rpx; line-height: 1.5; color: var(--omo-ink); }
+.text-wrapper_2 { margin-top: 28rpx; }
+
+
+/* Center existing header artwork and controls without changing their actions. */
+.group > .omo-header-row { padding: 0 16rpx; height: auto; min-height: 170rpx; }
+.omo-header-row .top-logo { width: 310rpx; height: 229.44rpx; }
+
+/* A clearly visible frame; the map continues to fill the inner area. */
+.map-frame { border: 12rpx solid #ffcba8; border-radius: 36rpx; box-sizing: border-box; overflow: hidden; }
+.map-inner { width: 100%; height: 100%; border-radius: 24rpx; overflow: hidden; }

@@ -43,3 +43,25 @@ test('slow persistence returns failure before WeChat five-second deadline instea
   const response=await fetch(`${f.url}/payment/notify/payment`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({eventType:'TRANSACTION.SUCCESS',resource:{}})});
   assert.equal(response.status,400);
 });
+test('acceptance endpoints require signed identity and reject client amount, vehicle or payer',async t=>{
+  const calls=[];
+  const f=await server(t,{acceptanceConfig:()=>({enabled:true}),createAcceptance:async input=>{calls.push(input);return {kind:'payment_acceptance',amountFen:20000};}});
+  const unsigned={...f.headers};delete unsigned['x-omo-payment-token'];
+  assert.equal((await fetch(`${f.url}/payment/acceptance/config`,{headers:unsigned})).status,401);
+  for(const extra of [{amountFen:1},{ugvID:'OMO_0008'},{openid:'spoof'}]) {
+    assert.equal((await fetch(`${f.url}/payment/acceptance/orders`,{method:'POST',headers:f.headers,body:JSON.stringify({idempotencyKey:'test-key',...extra})})).status,409);
+  }
+  assert.equal(calls.length,0);
+  assert.equal((await fetch(`${f.url}/payment/acceptance/orders`,{method:'POST',headers:f.headers,body:JSON.stringify({idempotencyKey:'test-key'})})).status,200);
+  assert.deepEqual(calls,[{openid:'user_one',idempotencyKey:'test-key'}]);
+});
+test('rental routes cannot operate on acceptance orders and no HTTP receipt-acknowledgement exists',async t=>{
+  const f=await server(t,{owned:async()=>({_id:'p',kind:'payment_acceptance'}),active:async()=>({paymentId:'p',kind:'payment_acceptance'}),
+    retry:()=>{throw new Error('must never call rental retry');},close:()=>{throw new Error('must never call rental close');}});
+  assert.equal((await (await fetch(`${f.url}/payment/active`,{headers:f.headers})).json()).data,null);
+  for(const suffix of ['', '/retry','/close','/fulfillment-failed']) {
+    const response=await fetch(`${f.url}/payment/orders/p${suffix}`,{method:suffix?'POST':'GET',headers:f.headers});
+    assert.equal(response.status,409);assert.equal((await response.json()).code,'PAYMENT_NOT_FOUND');
+  }
+  assert.equal((await fetch(`${f.url}/payment/acceptance/orders/p/receipt`,{method:'POST',headers:f.headers})).status,404);
+});

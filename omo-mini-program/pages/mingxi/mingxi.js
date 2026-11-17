@@ -1,3 +1,4 @@
+const { withNavigationLayout } = require('../../utils/navigationLayout');
 const { refundDisplay } = require('../../utils/refundDisplay');
 const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
 
@@ -46,7 +47,7 @@ function buildRefundTimeText(settlement, trip) {
   return refund.time ? formatDateTime(refund.time) : refund.label;
 }
 
-Page({
+Page(withNavigationLayout({
   data: {
     trip: null,
     settlement: null,
@@ -58,15 +59,34 @@ Page({
   },
 
   onLoad(options) {
-    if (options.tripId) {
-      this.fetchTripDetails(options.tripId);
-    } else {
+    this._tripId = options.tripId;
+    if (!this._tripId) {
       wx.showToast({ title: '缺少订单 ID', icon: 'none' });
       this.setData({ loading: false });
     }
   },
 
-  async fetchTripDetails(tripId) {
+  onShow() {
+    this._hidden = false;
+    if (!this._tripId) return;
+    this.fetchTripDetails(this._tripId);
+    clearInterval(this._billingTimer);
+    this._billingTimer = setInterval(() => this.fetchTripDetails(this._tripId, true), 15000);
+  },
+
+  onHide() {
+    this._hidden = true;
+    this._requestVersion = (this._requestVersion || 0) + 1;
+    this._fetching = false;
+    clearInterval(this._billingTimer);
+  },
+
+  onUnload() { this.onHide(); },
+
+  async fetchTripDetails(tripId, silent = false) {
+    if (this._fetching || this._hidden) return;
+    this._fetching = true;
+    const version = this._requestVersion = (this._requestVersion || 0) + 1;
     try {
       const result = await callBridge({
         path: '/trip/detail',
@@ -74,11 +94,8 @@ Page({
         data: { tripId }
       });
 
-      if (!isBridgeSuccess(result)) {
-        wx.showToast({ title: (result && result.msg) || '获取订单失败', icon: 'none' });
-        this.setData({ loading: false });
-        return;
-      }
+      if (this._hidden || version !== this._requestVersion) return;
+      if (!isBridgeSuccess(result)) throw new Error(result.msg || '获取订单失败');
 
       const payload = result && result.data ? result.data : {};
       const trip = payload.trip || null;
@@ -90,9 +107,15 @@ Page({
         return;
       }
 
+      const billing = payload.billing;
+      const centsText = value => Number.isInteger(value) ? formatMoney(value / 100) : '—';
       const paymentDisplay = refundDisplay(settlement, trip);
       const displayTrip = {
         ...trip,
+        displayOrderNo: trip.orderNo || trip.tripId || trip._id,
+        originalCostText: centsText(billing?.originalAmountCents),
+        adjustmentText: `${Number.isInteger(billing?.adjustmentAmountCents) && billing.adjustmentAmountCents > 0 ? '+' : ''}${centsText(billing?.adjustmentAmountCents)}`,
+        effectiveCostText: centsText(billing?.effectiveAmountCents),
         displayVehicleId: trip.ugvID || trip.vehicleId || '-',
         displayVehicleModel: trip.vehicleModel || '默认服务区车型',
         orderStatusText: trip.status === 'completed' ? '已完成' : (trip.status || '未知'),
@@ -111,12 +134,15 @@ Page({
       this.setData({
         trip: displayTrip,
         settlement,
-        loading: false
+        loading: false,
+        refreshError: ''
       });
     } catch (err) {
-      console.error('fetch trip detail failed', err);
-      wx.showToast({ title: '获取订单失败', icon: 'none' });
-      this.setData({ loading: false });
+      if (this._hidden || version !== this._requestVersion) return;
+      if (!silent) wx.showToast({ title: '获取订单失败', icon: 'none' });
+      this.setData({ loading: false, refreshError: '更新失败，请稍后重试' });
+    } finally {
+      if (version === this._requestVersion) this._fetching = false;
     }
   },
 
@@ -149,4 +175,4 @@ Page({
 
     wx.reLaunch({ url: '/pages/shouye2/shouye2' });
   }
-});
+}));

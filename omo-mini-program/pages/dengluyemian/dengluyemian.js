@@ -204,7 +204,7 @@ Page({
 
         wx.showToast({ title: '登录成功', icon: 'success' });
         setTimeout(() => {
-          wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/wode/wode' }) });
+          wx.reLaunch({ url: '/pages/shouye2/shouye2' });
         }, 600);
       },
       fail: (shibinghuaErr) => {
@@ -250,7 +250,7 @@ Page({
           wx.removeStorageSync('user_phone');
 
           setTimeout(() => {
-            wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/wode/wode' }) });
+            wx.reLaunch({ url: '/pages/shouye2/shouye2' });
           }, 1500);
           return;
         }

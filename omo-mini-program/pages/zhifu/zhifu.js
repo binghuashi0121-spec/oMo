@@ -1,3 +1,5 @@
+const { paymentSuccessNotice } = require('../../utils/paymentSuccessNotice');
+const { withNavigationLayout } = require('../../utils/navigationLayout');
 const { isSimulationVehicle } = require('../../utils/simulationContext');
 const { createPaymentFlow, canEnterTrip, paymentStatusText } = require('../../utils/paymentFlow');
 const { buildModeCommand } = require('../../utils/vehicleControl');
@@ -29,7 +31,7 @@ function getStoredTripInfo() {
   return shibinghuaTrip && shibinghuaTrip.tripId ? shibinghuaTrip : null;
 }
 
-Page({
+Page(withNavigationLayout({
   data: {
     deposit: '200.00',
     ugvID: '',
@@ -83,7 +85,7 @@ Page({
       const payment = await this.paymentFlow().recover();
       if (!payment) return;
       this.setData({ paymentMessage: paymentStatusText(payment) });
-      if (canEnterTrip(payment)) this.enterExistingTrip(payment.trip);
+      if (canEnterTrip(payment)) this.enterExistingTrip(payment.trip, payment);
     } catch (error) { this.setData({ paymentMessage: error.message || '支付状态待查询' }); }
   },
 
@@ -97,9 +99,9 @@ Page({
       if (canEnterTrip(payment)) {
         const trip = payment.trip;
         wx.setStorageSync('currentTripInfo', { ...trip, tripStatus: trip.status, vehicleId: trip.ugvID });
-        if (trip.status === 'active') this.enterExistingTrip(trip);
+        if (trip.status === 'active') this.enterExistingTrip(trip, payment);
         else this.sendVehicleCommand(trip.ugvID, 'ugvSetMode', buildModeCommand(trip.ugvID, 3), (success, result) => {
-          if (success) this.openWaitingTrip(trip);
+          if (success) this.openWaitingTrip(trip, payment);
           else this.handleVehicleCommandFailure(result, trip);
         });
       }
@@ -107,7 +109,7 @@ Page({
     finally { wx.hideLoading(); this._payBusy = false; }
   },
 
-  enterExistingTrip(trip) {
+  enterExistingTrip(trip, payment) {
     const shibinghuaTrip = shibinghuaSafeObject(trip);
     const shibinghuaUrl = buildTripPageUrl(shibinghuaTrip);
     if (!shibinghuaUrl) {
@@ -127,7 +129,8 @@ Page({
       tripStatus: shibinghuaTripStatus
     });
 
-    wx.reLaunch({ url: shibinghuaUrl });
+    const notice = paymentSuccessNotice.queue(payment, wx);
+    wx.reLaunch({ url: shibinghuaUrl, fail: () => paymentSuccessNotice.clear(notice) });
   },
 
   async navigateToExistingTrip(serverTrip) {
@@ -225,8 +228,10 @@ Page({
     }
   },
 
-  openWaitingTrip(trip) {
+  openWaitingTrip(trip, payment) {
+    const notice = paymentSuccessNotice.queue(payment, wx);
     wx.reLaunch({
+      fail: () => paymentSuccessNotice.clear(notice),
       url: `/pages/dengdaiquche/dengdaiquche?tripId=${encodeURIComponent(shibinghuaSafeString(trip.tripId))}&ugvID=${encodeURIComponent(shibinghuaSafeString(trip.ugvID))}`
     });
   },
@@ -341,4 +346,4 @@ Page({
     } catch (error) { wx.showModal({ title: '状态待确认', content: error.message || '请稍后重试', showCancel: false }); }
     finally { this._payBusy = false; }
   }
-});
+}));

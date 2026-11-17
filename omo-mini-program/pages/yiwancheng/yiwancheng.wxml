@@ -1,17 +1,15 @@
-﻿<view class="oMo-flex-col page">
+<view class="omo-visual omo-account omo-orders omo-navigation-page oMo-flex-col page" style="padding-top: {{omoNavigationTop}}px;">
   <view class="oMo-flex-col group_1">
-    <view class="oMo-flex-col section">
-      <view class="oMo-flex-row">
-        <view class="oMo-flex-col oMo-justify-start oMo-items-center oMo-self-start image-wrapper" bind:tap="onClick" hover-class="tap-press">
-          <image class="image image_1" src="../../pictures/yiwancheng/back.png" />
+    <view class="omo-header-shell oMo-flex-col section">
+      <view class="omo-header-row">
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center oMo-self-start image-wrapper" bind:tap="onClick" hover-class="tap-press">
+          <image class="image image_1" src="../../pictures/yiwancheng/back.png"  mode="aspectFit" />
         </view>
-        <view class="oMo-flex-col oMo-justify-start oMo-items-start oMo-flex-1 oMo-relative group">
-          <image class="image_2" src="../../pictures/yiwancheng/oMo_logo.png" />
-          <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2 pos" bind:tap="onClick_1" hover-class="tap-press">
-            <image class="image" src="../../pictures/yiwancheng/help_center.png" />
+<view class="omo-header-wordmark"><image class="omo-header-logo image_2" src="../../pictures/yiwancheng/oMo_logo.png"  mode="aspectFit" /></view>
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2 pos" bind:tap="onClick_1" hover-class="tap-press">
+            <image class="image" src="../../pictures/yiwancheng/help_center.png"  mode="aspectFit" />
           </view>
-        </view>
-      </view>
+</view>
       <view class="oMo-flex-col oMo-items-center oMo-mt-6">
         <text class="text">订单管理</text>
         <view class="section_2 mt-7"></view>
@@ -68,11 +66,12 @@
         <view class="oMo-flex-row oMo-items-center group_10 mt-19">
           <view class="section_5"></view>
           <view class="group_5 ml-11">
-            <text class="font">订单金额</text>
-            <text class="font_2 text_5">{{item.costText}}</text>
+            <text class="font">实际应收</text>
+            <text class="omo-order-amount font_2 text_5">{{item.costText}}</text>
           </view>
         </view>
 
+        <view style="font-size:22rpx;color:#737985;word-break:break-all;">{{item.orderNo}}</view>
         <view class="card-footer">
           <text class="status-tag">{{item.statusText}}</text>
           <view class="oMo-flex-row oMo-items-center group_6" data-trip-id="{{item.tripId}}" bind:tap="onTripDetailTap" hover-class="tap-press">

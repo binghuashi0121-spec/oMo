@@ -1,4 +1,5 @@
-Page({
+const { withNavigationLayout } = require('../../utils/navigationLayout');
+Page(withNavigationLayout({
   data: {
     ugvID: ''
   },
@@ -33,4 +34,4 @@ Page({
 
     wx.navigateTo({ url: '/pages/zhifu/zhifu' });
   }
-});
+}));

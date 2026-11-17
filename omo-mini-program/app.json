@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/shouye2/shouye2",
+    "pages/payment_acceptance/payment_acceptance",
     "pages/shiyongxuzhi_2/shiyongxuzhi_2",
     "pages/bangzhu_I/bangzhu_I",
     "pages/bangzhu_J/bangzhu_J",
@@ -31,10 +32,8 @@
     "pages/dengluyemian/dengluyemian",
     "pages/tijiaochenggong/tijiaochenggong",
     "pages/wodexiaoxi/wodexiaoxi",
-    "pages/zhifuchenggong/zhifuchenggong",
     "pages/mingxi/mingxi",
     "pages/tuikuan/tuikuan",
-    "pages/shouye1/shouye1",
     "pages/tanchuang_4/tanchuang_4",
     "pages/tanchuang_5/tanchuang_5"
   ],

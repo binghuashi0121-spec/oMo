@@ -1,0 +1,17 @@
+{
+  "version": "2.0",
+  "statement": [
+    {
+      "effect": "allow",
+      "action": [
+        "tcb:QueryDocument",
+        "tcb:InsertDocument",
+        "tcb:UpdateDocument",
+        "tcb:RunTransaction"
+      ],
+      "resource": [
+        "qcs::tcb:ap-shanghai::env/omo-platform-staging-d5a30d0fd8f"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+page {
+  background: #faf8f5;
+  height: auto;
+  color: #20252b;
+}
+.preview-directory { padding: 52rpx 32rpx 72rpx; }
+.preview-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 48rpx;
+}
+.preview-logo { width: 140rpx; height: 60rpx; margin-bottom: 24rpx; }
+.preview-title { font-size: 44rpx; font-weight: 700; }
+.preview-description { margin-top: 16rpx; font-size: 26rpx; line-height: 1.6; color: #626b75; }
+.preview-group { margin-bottom: 40rpx; }
+.preview-group-title { display: block; font-size: 28rpx; font-weight: 600; margin-bottom: 14rpx; }
+.preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 96rpx;
+  padding: 24rpx;
+  margin: 0;
+  background: #fff;
+  border-radius: 0;
+  border-bottom: 1rpx solid #eee8e2;
+  text-align: left;
+  font-size: 28rpx;
+  color: #20252b;
+  line-height: 1.5;
+}
+.preview-row::after { border: none; }
+.preview-row-pressed { background: #fff0e8; }
+.preview-arrow {
+  width: 14rpx;
+  height: 14rpx;
+  border-top: 3rpx solid #b44720;
+  border-right: 3rpx solid #b44720;
+  transform: rotate(45deg);
+  margin-left: 24rpx;
+}

@@ -1,14 +1,15 @@
-<view class="oMo-flex-col page {{loaded ? 'fade-in' : ''}}">
-  <view class="oMo-flex-col section">
-    <view class="oMo-flex-row oMo-relative oMo-justify-center oMo-items-center" style="width: 100%;">
-      <view class="oMo-flex-col oMo-justify-start oMo-items-center oMo-self-start image-wrapper pos-left" bind:tap="onClick" hover-class="tap-press">
-        <image class="image" src="../../pictures/jinxingzhong/home.png" />
+<import src="../../components/payment-success/content.wxml" />
+<view class="omo-visual omo-journey omo-navigation-page oMo-flex-col page {{loaded ? 'fade-in' : ''}}" style="padding-top: {{omoNavigationTop}}px;">
+  <view class="omo-header-shell oMo-flex-col section">
+    <view class="omo-header-row">
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center oMo-self-start image-wrapper pos-left" bind:tap="onClick" hover-class="tap-press">
+        <image class="image" src="../../pictures/jinxingzhong/home.png"  mode="aspectFit" />
       </view>
-      <image class="image_2" src="../../pictures/jinxingzhong/oMo_logo.png" />
-      <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2 pos-right" bind:tap="onClick_1" hover-class="tap-press">
-        <image class="image" src="../../pictures/jinxingzhong/help_center.png" />
+<view class="omo-header-wordmark"><image class="omo-header-logo image_2" src="../../pictures/jinxingzhong/oMo_logo.png"  mode="aspectFit" /></view>
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2 pos-right" bind:tap="onClick_1" hover-class="tap-press">
+        <image class="image" src="../../pictures/jinxingzhong/help_center.png"  mode="aspectFit" />
       </view>
-    </view>
+</view>
     <view class="oMo-flex-col oMo-items-center oMo-mt-16">
       <text class="font text">订单进行中</text>
       <view class="section_2 mt-7"></view>
@@ -41,6 +42,12 @@
   </view>
 
   <view class="bottom-panel">
+    <view class="content-card" wx:if="{{simulationAvailable}}">
+      <view style="display:flex;gap:16rpx;">
+        <button size="mini" bindtap="onSimulationDrive" disabled="{{simulationDriving || isTempParking || parkingSubmitting || isLoading}}">模拟行驶20秒</button>
+        <button size="mini" bindtap="onSimulationStop" disabled="{{!simulationDriving}}">停止模拟行驶</button>
+      </view>
+    </view>
     <view class="content-card">
       <view class="info-grid">
         <view class="info-column">
@@ -59,6 +66,7 @@
           </view>
         </view>
       </view>
+      <view wx:if="{{orderNo}}" style="font-size:22rpx;color:#737985;word-break:break-all;">{{orderNo}}</view>
       <view class="trip-timer-row">
         <text class="trip-timer-label">累计时长</text>
         <text class="trip-timer-value">{{tripDurationStr}}</text>
@@ -72,7 +80,7 @@
             <text class="temp-title">临时停车</text>
             <text class="temp-desc">停车期间正常计费，请确保车辆停稳</text>
           </view>
-          <switch checked="{{isTempParking}}" bindchange="onTempParkingChange" color="#ef5b24" />
+          <switch checked="{{isTempParking}}" disabled="{{parkingSubmitting || isLoading}}" bindchange="onTempParkingChange" color="#ff6a00" />
         </view>
       </view>
     </view>
@@ -156,3 +164,5 @@
     </view>
   </view>
 </view>
+
+<cover-view wx:if="{{showPaymentSuccess && !showSafetyPopup && !showEndTripModal && !showPopup && !isLoading}}" class="payment-success-overlay" catchtap="dismissPaymentSuccess" catchtouchmove="blockPaymentSuccessTouch"><template is="payment-success-content" /></cover-view>

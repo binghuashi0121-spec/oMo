@@ -654,6 +654,7 @@ Page({
   },
 
   onUnload() {
+    this.cancelLoginNavigation();
     if (this._blinkTimer) {
       clearInterval(this._blinkTimer);
     }
@@ -662,6 +663,7 @@ Page({
   },
 
   onHide() {
+    this.cancelLoginNavigation();
     this._vehicleStatusRequesting = false;
     this.stopVehicleStatusPolling();
   },
@@ -754,9 +756,10 @@ Page({
   },
 
   onShow() {
+    this.cancelLoginNavigation();
     const app = getApp();
     const isLoggedIn = app.isLoggedIn();
-    this.setData({ isLoggedIn });
+    this.setData({ isLoggedIn, showLoginMask: false, loginLoading: false });
 
     this.stopVehicleStatusPolling();
 
@@ -989,15 +992,42 @@ Page({
     if (this.data.showLoginMask) return;
     this.setData({ showLoginMask: true, loginLoading: false });
   },
+  cancelLoginNavigation() {
+    this._loginNavigationVersion = (this._loginNavigationVersion || 0) + 1;
+    if (this._loginNavigationTimer != null) clearTimeout(this._loginNavigationTimer);
+    this._loginNavigationTimer = null;
+    if (this._loginNavigationActive) wx.hideLoading();
+    this._loginNavigationActive = false;
+  },
   onRequireLoginTap() {
     const app = getApp();
-    if (app.isLoggedIn()) return;
+    if (app.isLoggedIn()) {
+      this.cancelLoginNavigation();
+      this.setData({ isLoggedIn: true, showLoginMask: false, loginLoading: false });
+      return;
+    }
     if (this.data.loginLoading) return;
-    this.setData({ loginLoading: true });
+    const version = this._loginNavigationVersion = (this._loginNavigationVersion || 0) + 1;
+    this._loginNavigationActive = true;
+    this.setData({ showLoginMask: true, loginLoading: true });
     wx.showLoading({ title: '正在进入登录...', mask: true });
-    setTimeout(() => {
-      wx.redirectTo({ url: '/pages/dengluyemian/dengluyemian' });
-      wx.hideLoading();
+    this._loginNavigationTimer = setTimeout(() => {
+      this._loginNavigationTimer = null;
+      if (version !== this._loginNavigationVersion) return;
+      wx.redirectTo({
+        url: '/pages/dengluyemian/dengluyemian',
+        fail: () => {
+          if (version !== this._loginNavigationVersion) return;
+          this.setData({ showLoginMask: true, loginLoading: false });
+          wx.showToast({ title: '登录页未打开，请重试', icon: 'none' });
+        },
+        complete: () => {
+          if (version !== this._loginNavigationVersion) return;
+          this._loginNavigationActive = false;
+          wx.hideLoading();
+          this.setData({ loginLoading: false });
+        }
+      });
     }, 1000);
   },
   onClick() {

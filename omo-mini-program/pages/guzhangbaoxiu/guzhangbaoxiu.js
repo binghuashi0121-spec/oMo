@@ -1,4 +1,5 @@
-Page({
+const { withNavigationLayout } = require('../../utils/navigationLayout');
+Page(withNavigationLayout({
   data: {
     vehicleId: '', // 车辆编号
     selectedFault: '', // 故障类型
@@ -108,4 +109,4 @@ Page({
       });
     }, 500);
   }
-});
+}));

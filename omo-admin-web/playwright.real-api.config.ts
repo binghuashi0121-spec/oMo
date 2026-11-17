@@ -29,13 +29,16 @@ export default defineConfig({
       },
     },
     {
-      command: 'npm run dev -- --host 127.0.0.1 --port 4174',
+      command: 'npm run dev -- --mode test --host 127.0.0.1 --port 4174',
       url: 'http://127.0.0.1:4174/login',
       reuseExistingServer: false,
       timeout: 120_000,
       env: {
         ...process.env,
         VITE_USE_MOCK: 'false',
+        VITE_TENCENT_MAP_KEY: '',
+        VITE_ADMIN_DATA_SCOPE: 'all',
+        ADMIN_API_PROXY_TARGET: 'http://127.0.0.1:3001',
       },
     },
   ],

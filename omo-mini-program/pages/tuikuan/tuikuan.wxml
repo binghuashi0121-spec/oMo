@@ -1,4 +1,18 @@
-<view class="oMo-flex-col oMo-relative page">
+<view class="omo-navigation-page omo-visual omo-refund oMo-flex-col oMo-relative page" style="padding-top: {{omoNavigationTop}}px;">
+  <view class="oMo-flex-col oMo-justify-start group pos">
+    <view class="oMo-flex-col section">
+      <text class="oMo-self-end text_2">￥{{refund}}</text>
+      <text class="oMo-self-start text_3 oMo-mt-24">智能漫游车</text>
+    </view>
+    <image
+      class="image_2 pos_3"
+      src="../../pictures/tuikuan/car.png"
+     mode="aspectFit" />
+    <image
+      class="image pos_2"
+      src="../../pictures/tuikuan/oMo_logo.png"
+     mode="aspectFit" />
+  </view>
   <text class="oMo-self-end text">{{refundStatusText}}</text>
   <view class="oMo-flex-col oMo-self-stretch group_2">
     <view class="oMo-flex-col map-snapshot-card">
@@ -30,7 +44,7 @@
         <image
           class="image_3"
           src="../../pictures/tuikuan/bill.png"
-        />
+         mode="aspectFit" />
         <text class="text_4">订单明细</text>
       </view>
       <view class="oMo-flex-col group_4 oMo-mt-10">
@@ -68,18 +82,5 @@
       <text class="text_12">确定</text>
     </view>
   </view>
-  <view class="oMo-flex-col oMo-justify-start group pos">
-    <view class="oMo-flex-col section">
-      <text class="oMo-self-end text_2">￥{{refund}}</text>
-      <text class="oMo-self-start text_3 oMo-mt-24">智能漫游车</text>
-    </view>
-    <image
-      class="image_2 pos_3"
-      src="../../pictures/tuikuan/car.png"
-    />
-    <image
-      class="image pos_2"
-      src="../../pictures/tuikuan/oMo_logo.png"
-    />
-  </view>
+  
 </view>

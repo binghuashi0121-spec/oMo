@@ -20,21 +20,39 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   headers.set('x-omo-scenic-area-id', scenicContext);
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && csrfToken) headers.set('x-csrf-token', csrfToken);
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    method,
-    headers,
-    credentials: 'include',
-  });
-  const envelope = (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
-  if (!response.ok || !envelope || envelope.code !== 'OK') {
-    if (response.status === 401 && path !== '/auth/login') window.dispatchEvent(new Event('omo-admin-session-expired'));
-    const error = new Error(envelope?.message || `请求失败（${response.status}）`) as Error & { status?: number; code?: string };
-    error.status = response.status;
-    error.code = envelope?.code;
+  const controller = new AbortController();
+  let timedOut = false;
+  const cancel = () => controller.abort(options.signal?.reason);
+  if (options.signal?.aborted) cancel();
+  else options.signal?.addEventListener('abort', cancel, { once: true });
+  // Read requests must release polling locks even when a connection stalls.
+  const timer = ['GET', 'HEAD'].includes(method) ? window.setTimeout(() => {
+    timedOut = true; controller.abort();
+  }, 12_000) : undefined;
+  try {
+    const response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      method,
+      headers,
+      credentials: 'include',
+      signal: controller.signal,
+    });
+    const envelope = (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
+    if (!response.ok || !envelope || envelope.code !== 'OK') {
+      if (response.status === 401 && path !== '/auth/login' && path !== '/auth/me') window.dispatchEvent(new Event('omo-admin-session-expired'));
+      const error = new Error(envelope?.message || `请求失败（${response.status}）`) as Error & { status?: number; code?: string };
+      error.status = response.status;
+      error.code = envelope?.code;
+      throw error;
+    }
+    return envelope.data;
+  } catch (error) {
+    if (timedOut) throw new Error('读取超时，将自动重试');
     throw error;
+  } finally {
+    window.clearTimeout(timer);
+    options.signal?.removeEventListener('abort', cancel);
   }
-  return envelope.data;
 }
 
 export function queryString(params: object): string {

@@ -1,8 +1,14 @@
+export interface TripProgress { isTempParking: boolean | null; parkingStartedAt: string | null; parkingSeconds: number; distanceMeters: number | null; checkedAt: string; reportedAt: string | null }
 import type { FeatureCollection } from 'geojson';
 
+export type DataCategory = 'business' | 'test' | 'acceptance' | 'unverified';
+export type DataCategoryFilter = DataCategory | 'all';
+export type CategoryTotals = Record<DataCategory, number>;
+export interface CategorizedRecord { dataCategory?: DataCategory; categoryReason?: string }
+export interface VehicleCommunication { state: 'fresh' | 'delayed' | 'offline' | 'unknown'; reportedAt: string | null; checkedAt: string; ageMs: number | null }
 export type HealthLevel = 'healthy' | 'degraded' | 'critical';
 export type VehicleStatus = 'available' | 'active' | 'charging' | 'offline' | 'fault';
-export type OrderStatus = 'waiting_pickup' | 'active' | 'completed' | 'cancelled';
+export type OrderStatus = 'waiting_pickup' | 'active' | 'completed' | 'cancelled' | 'unknown';
 export type CommandStatus = 'pending' | 'sent' | 'acked' | 'failed' | 'timed_out';
 
 export interface Coordinate {
@@ -10,7 +16,9 @@ export interface Coordinate {
   longitude: number;
 }
 
-export interface ScenicArea {
+export interface ScenicArea extends CategorizedRecord {
+  routeSource?: 'preset' | 'unverified';
+  routeVerification?: 'pending';
   id: string;
   name: string;
   shortName: string;
@@ -21,7 +29,9 @@ export interface ScenicArea {
   isDemo?: boolean;
 }
 
-export interface Vehicle {
+export interface Vehicle extends CategorizedRecord { tripProgress?: TripProgress;
+  communication?: VehicleCommunication;
+  telemetryQuality?: { batteryKnown: boolean; speedKnown: boolean; positionKnown: boolean };
   id: string;
   scenicAreaId: string;
   vehicleNo: string;
@@ -43,7 +53,7 @@ export interface OrderNote {
   createdBy: string;
 }
 
-export interface Order {
+export interface Order extends CategorizedRecord { tripProgress?: TripProgress;
   id: string;
   scenicAreaId: string;
   orderNo: string;
@@ -76,7 +86,7 @@ export interface FinancialAdjustment {
   createdBy: string;
 }
 
-export interface Settlement {
+export interface Settlement extends CategorizedRecord {
   id: string;
   scenicAreaId: string;
   orderId: string;
@@ -95,10 +105,13 @@ export interface Settlement {
 }
 
 export interface FinanceSummary {
+  categoryTotals?: CategoryTotals;
+  categoryAmounts?: CategoryTotals;
+  billConfirmedAmountCents?: number | null;
   cash?: {
-    receivedFen: number; refundedFen: number; pendingRefundFen: number; netReceivedFen: number; issueCount: number; paymentCount: number;
+    acceptanceReceivedFen?: number; acceptanceRefundedFen?: number; acceptancePaymentCount?: number; rentalReceivedFen?: number; receivedFen: number; refundedFen: number; pendingRefundFen: number; netReceivedFen: number; issueCount: number; paymentCount: number;
     reconciliationStatus: string; truncated: boolean;
-    records: Array<{ paymentId: string; tripId: string; outTradeNo: string; transactionId: string; amountFen: number; status: string; refundStatus: string;
+    records: Array<CategorizedRecord & { paymentId: string; kind?: string; campaignId?: string; receiptConfirmedAt?: string | null; tripId: string; outTradeNo: string; transactionId: string; amountFen: number; status: string; refundStatus: string;
       refunds: Array<{ refundNo: string; wechatRefundId: string; amountFen: number; status: string }> }>;
   };
   originalAmountCents: number;
@@ -118,12 +131,13 @@ export interface HealthComponent {
 }
 
 export interface SystemHealth {
+  vehicleCommunication?: { total: number; fresh: number; delayed: number; offline: number; unknown: number; level: HealthLevel; message: string };
   level: HealthLevel;
   summary: string;
   checkedAt: string;
   dataFreshnessAt: string;
   components: HealthComponent[];
-  incidents: Array<{ id: string; title: string; level: HealthLevel; occurredAt: string; detail: string }>;
+  incidents: Array<{ group?: 'service' | 'vehicle'; id: string; title: string; level: HealthLevel; occurredAt: string; detail: string }>;
 }
 
 export interface VehicleCommand {
@@ -155,6 +169,8 @@ export interface SessionInfo {
 }
 
 export interface PageResult<T> {
+  categoryTotals?: CategoryTotals;
+  categoryAmounts?: CategoryTotals;
   items: T[];
   total: number;
   page: number;
@@ -162,6 +178,8 @@ export interface PageResult<T> {
 }
 
 export interface OverviewSummary {
+  dataBreakdown?: { vehicles: CategoryTotals; orders: CategoryTotals; settlements: CategoryTotals; settlementAmounts: CategoryTotals };
+  communication?: { fresh: number; delayed: number; offline: number; unknown: number };
   updatedAt: string;
   scenicAreaId: string;
   vehicles: { total: number; available: number; active: number; charging: number; offline: number; fault: number };
@@ -173,6 +191,7 @@ export interface OverviewSummary {
 }
 
 export interface OrderQuery {
+  dataCategory?: DataCategoryFilter;
   scenicAreaId?: string;
   keyword?: string;
   status?: string;
@@ -181,6 +200,7 @@ export interface OrderQuery {
 }
 
 export interface SettlementQuery {
+  dataCategory?: DataCategoryFilter;
   scenicAreaId?: string;
   keyword?: string;
   page?: number;

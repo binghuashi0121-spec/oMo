@@ -1,3 +1,4 @@
+const { withNavigationLayout } = require('../../utils/navigationLayout');
 const PAGE_SIZE = 10;
 const STORAGE_KEY = 'messages';
 const {
@@ -21,7 +22,7 @@ function isValidMessage(item) {
   );
 }
 
-Page({
+Page(withNavigationLayout({
   data: {
     allMessages: [],
     displayMessages: [],
@@ -268,4 +269,4 @@ Page({
       wx.navigateBack({ delta: 1 });
     }, 200);
   }
-});
+}));

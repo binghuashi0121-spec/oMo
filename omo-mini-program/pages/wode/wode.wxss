@@ -1,3 +1,5 @@
+@import "../../styles/passenger-navigation.wxss";
+@import "../../styles/passenger-visual.wxss";
 .mt-31 {
   margin-top: 59.16rpx;
 }
@@ -244,3 +246,35 @@
   opacity: 0.88;
   transform: scale(0.98);
 }
+
+
+/* Seven-page orange/white visual refresh, 2026-11-16. */
+
+.page { overflow: hidden; }
+.page-content { min-height: 0; flex-shrink: 1; }
+.image-wrapper { padding: 140rpx 0 40rpx; background: transparent; }
+.image-wrapper::after { background: transparent; }
+.image { width: 560rpx; height: 156rpx; }
+.menu-list { margin-top: 0; gap: 18rpx; padding: 0 24rpx; }
+.section { padding: 28rpx; margin: 0 0 12rpx; align-items: center; min-width: 0; }
+.section > .ml-17 { flex: 1; min-width: 0; flex-shrink: 1; margin-left: 24rpx; }
+.image-wrapper_2 { padding: 12rpx; background: var(--omo-peach); border: 2rpx solid var(--omo-orange); width: 120rpx; height: 120rpx; box-shadow: none; }
+.image_2 { width: 92rpx; height: 92rpx; }
+.font { color: var(--omo-ink); font-size: 32rpx; line-height: 1.5; }
+.text { margin: 0; overflow-wrap: anywhere; }
+.menu-item { padding: 26rpx 30rpx; min-height: 108rpx; }
+.menu-item > view { min-width: 0; flex-shrink: 1; }
+.menu-item .font { flex-shrink: 1; }
+.image_3, .image_6, .image_8, .image_9 { width: 48rpx; height: 48rpx; }
+.image_4 { margin-left: 16rpx; }
+.page-content button { background: transparent; color: var(--omo-muted); font-size: 28rpx; line-height: 1.6; padding: 20rpx; }
+.page-content button::after { border: 0; }
+.section_7 { margin: 0; padding: 12rpx 24rpx calc(12rpx + env(safe-area-inset-bottom)); background: #fff; border: none; border-radius: 30rpx 30rpx 0 0; box-shadow: 0 -6rpx 24rpx rgba(185,85,26,.04); }
+.bottom-nav { margin-bottom: 0; }
+.font_2 { line-height: 1.4; }
+.text_5 { color: var(--omo-muted); }
+.text_6 { color: var(--omo-orange-text); }
+
+
+/* Reserve the same space for the floating navigation on both pages. */
+.page-content { padding-bottom: calc(152rpx + env(safe-area-inset-bottom)); }

@@ -1,4 +1,5 @@
-Page({
+const { withNavigationLayout } = require('../../utils/navigationLayout');
+Page(withNavigationLayout({
   data: {},
 
   onShareAppMessage() {
@@ -15,4 +16,4 @@ Page({
   onClick_2() {
     wx.navigateTo({ url: '/pages/yinsizhengce/yinsizhengce' });
   },
-});
+}));

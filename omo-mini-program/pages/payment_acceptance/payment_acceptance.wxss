@@ -1,0 +1,12 @@
+.page { padding: 60rpx 32rpx; color: #222; word-break: break-all; }
+.title { font-size: 40rpx; font-weight: bold; margin-bottom: 30rpx; }
+.notice { margin: 24rpx 0; color: #654a14; line-height: 1.7; }
+.status { margin: 32rpx 0; font-weight: bold; }
+button { margin-top: 24rpx; }
+.identity-panel { margin: 28rpx 0; padding: 28rpx; background: #fffaf3; border: 1rpx solid #eadbc7; border-radius: 20rpx; }
+.identity-title { margin-bottom: 16rpx; font-size: 30rpx; font-weight: 600; }
+.identity-status, .identity-hint { font-size: 26rpx; line-height: 1.65; }
+.identity-hint { margin-top: 18rpx; color: #654a14; }
+.identity-reference { margin-top: 20rpx; font-size: 24rpx; }
+.identity-reference-value { display: block; margin-top: 10rpx; color: #222; line-height: 1.6; }
+.identity-reference button { margin-top: 16rpx; }

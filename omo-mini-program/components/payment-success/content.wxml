@@ -1,0 +1,8 @@
+<template name="payment-success-content">
+  <cover-view class="payment-success-card">
+    <cover-image class="payment-success-icon" src="/pictures/zhifu_success/weui-success-circle-orange.png" />
+    <cover-view class="payment-success-title">支付成功</cover-view>
+    <cover-view class="payment-success-description">微信付款已确认</cover-view>
+    <cover-view class="payment-success-hint">轻触任意位置继续</cover-view>
+  </cover-view>
+</template>

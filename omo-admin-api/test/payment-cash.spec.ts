@@ -18,3 +18,26 @@ describe('real cash ledger', () => {
     expect(result.records[0].transactionId).toBe('wx');
   });
 });
+describe('acceptance cash is real money but not rental receipts', () => {
+  it('accounts for two one-yuan payments and full refunds independently of the rental deposit', () => {
+    const payments = ['one', 'two'].map(id => ({ ...payment, _id: id, kind: 'payment_acceptance',
+      amountFen: 100, transactionId: `wx-${id}`, outTradeNo: id, campaignId: 'small-acceptance' }));
+    const refunds = payments.map(p => ({ ...refund, _id: `r-${p._id}`, paymentId: p._id, amountFen: 100,
+      outRefundNo: `r-${p._id}`, refundId: `wxr-${p._id}` }));
+    const result = summarizeCash(payments, refunds);
+    expect(result.acceptanceReceivedFen).toBe(200);
+    expect(result.acceptanceRefundedFen).toBe(200);
+    expect(result.netReceivedFen).toBe(0);
+    expect(result.rentalReceivedFen).toBe(0);
+    expect(result.issueCount).toBe(0);
+    expect(result.acceptancePaymentCount).toBe(2);
+  });
+  it('keeps acceptance totals and purpose separate and retains refund trace', () => {
+    const acceptance = { ...payment, _id: 'a', kind: 'payment_acceptance', transactionId: 'wxa', campaignId: 'campaign', receiptConfirmedAt: '2026-10-20T00:00:00Z' };
+    const result = summarizeCash([payment, acceptance], [{ ...refund, paymentId: 'a', amountFen: 20000 }]);
+    expect(result.receivedFen).toBe(40000); expect(result.acceptanceReceivedFen).toBe(20000);
+    expect(result.acceptanceRefundedFen).toBe(20000); expect(result.rentalReceivedFen).toBe(20000);
+    expect(result.acceptancePaymentCount).toBe(1); expect(result.records.find(p=>p.paymentId==='a')?.kind).toBe('payment_acceptance');
+    expect(result.records.find(p=>p.paymentId==='a')?.refunds[0].wechatRefundId).toBe('wxr');
+  });
+});

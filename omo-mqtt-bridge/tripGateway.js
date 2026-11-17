@@ -1,3 +1,5 @@
+const { createHash } = require('node:crypto');
+const { readTripBilling } = require('./tripBilling');
 const { signedIdentityMatches } = require('./paymentIdentity');
 const { runTransaction } = require('./transactionDb');
 
@@ -239,6 +241,7 @@ function getInsertedDocId(result) {
 function formatCompletedTrip(trip) {
   return {
     tripId: trip._id,
+    orderNo: trip.orderNo || trip._id,
     vehicleId: trip.vehicleId || '',
     ugvID: trip.ugvID || trip.vehicleId || '',
     vehicleModel: trip.vehicleModel || '',
@@ -428,6 +431,14 @@ function registerTripGatewayRoutes(app, deps) {
 
       const orderNo = buildOrderNo();
       const result = await runTransaction(db, async (transaction) => {
+        const ownerReference = transaction.collection('trip_runtime').doc('owner_' + createHash('sha256').update(openid).digest('hex'));
+        let owner;
+        try { owner = getSingleDoc(await ownerReference.get()); }
+        catch (error) { if (!isDocumentNotExistError(error)) throw error; }
+        if (owner?.activeTripId) {
+          const existing = getSingleDoc(await transaction.collection('trips').doc(owner.activeTripId).get());
+          if (existing && ['waiting_pickup', 'active'].includes(existing.status)) throw new Error('user_busy');
+        }
         const latestVehicleRes = await transaction.collection('vehicles').doc(vehicleDocId).get();
         const latestVehicle = getSingleDoc(latestVehicleRes);
         if (!latestVehicle) throw new Error('vehicle_not_found');
@@ -509,11 +520,15 @@ function registerTripGatewayRoutes(app, deps) {
           updateTime: db.serverDate()
         });
 
+        await ownerReference.set({ kind: 'active_user', activeTripId: tripId });
         return { tripId, orderNo, runtimeId, vehicleId: vehicleDocId, ugvID, scenicAreaId };
       });
 
       ok(res, requestId, 'unlock success', result);
     } catch (err) {
+      if (err.message === 'user_busy') {
+        return fail(res, requestId, 1002, 'you have unfinished trip', 409);
+      }
       if (err.message === 'vehicle_busy') {
         fail(res, requestId, 1005, 'vehicle already in use');
         return;
@@ -567,31 +582,16 @@ function registerTripGatewayRoutes(app, deps) {
         return;
       }
 
-      if (trip.status === 'active' && trip.startTime) {
-        ok(res, requestId, 'already active', {
-          tripId,
-          startTime: getTimestamp(trip.startTime)
-        });
-        return;
-      }
-
-      if (trip.status !== 'waiting_pickup') {
-        fail(res, requestId, 1004, 'trip status not allowed');
-        return;
-      }
-
-      const now = Date.now();
-      await db.collection('trips').doc(tripId).update({
-        status: 'active',
-        startTime: new Date(now),
-        startAt: new Date(now),
-        updateTime: db.serverDate()
+      const result = await runTransaction(db, async transaction => {
+        const latest = getSingleDoc(await transaction.collection('trips').doc(tripId).get());
+        if (!latest || latest.openid !== openid) throw new Error('forbidden');
+        if (latest.status === 'active' && latest.startTime) return { tripId, startTime: getTimestamp(latest.startTime) };
+        if (latest.status !== 'waiting_pickup') throw new Error('trip status not allowed');
+        const now = Date.now();
+        await transaction.collection('trips').doc(tripId).update({ status: 'active', startTime: new Date(now), startAt: new Date(now), updateTime: db.serverDate() });
+        return { tripId, startTime: now };
       });
-
-      ok(res, requestId, 'start success', {
-        tripId,
-        startTime: now
-      });
+      ok(res, requestId, 'start success', result);
     } catch (err) {
       if (isDocumentNotExistError(err)) {
         fail(res, requestId, 1002, 'trip not found');
@@ -636,73 +636,58 @@ function registerTripGatewayRoutes(app, deps) {
         try { return ok(res, requestId, 'ok', await paymentService.updateRuntime(runtimeId, openid, parkingAction)); }
         catch (err) { return fail(res, requestId, err.code || 'PAYMENT_UNAVAILABLE', err.code ? err.message : '支付服务暂不可用', 409); }
       }
-      if (runtime.openid && runtime.openid !== openid) {
-        fail(res, requestId, 1003, 'forbidden');
-        return;
+      const operationId = req.body.operationId;
+      if (operationId !== undefined && (typeof operationId !== 'string' || !/^[a-zA-Z0-9_-]{8,128}$/.test(operationId))) {
+        return fail(res, requestId, 'INVALID_OPERATION_ID', '运行请求标识无效');
       }
-
-      if (runtime.tripId) {
-        try {
-          const tripDoc = await db.collection('trips').doc(runtime.tripId).get();
-          const trip = getSingleDoc(tripDoc);
-          if (!trip || trip.openid !== openid) {
-            fail(res, requestId, 1003, 'forbidden');
-            return;
-          }
-        } catch (e) {
-          if (isDocumentNotExistError(e)) {
-            fail(res, requestId, 1002, 'trip not found');
-            return;
-          }
-          throw e;
-        }
-      }
-
-      const updateData = {
-        lastUpdateAt: db.serverDate(),
-        updateTime: db.serverDate()
-      };
-
-      const numericDistanceIncrement = Number(distanceIncrement);
-      if (Number.isFinite(numericDistanceIncrement) && numericDistanceIncrement > 0) {
-        updateData.distanceMetersRaw = _.inc(numericDistanceIncrement);
-      }
-
-      if (location && typeof location === 'object') {
-        const lat = Number(location.lat ?? location.latitude);
-        const lng = Number(location.lng ?? location.longitude);
-        if (Number.isFinite(lat) && Number.isFinite(lng)) {
-          updateData.lastLocation = { lat, lng };
-        }
-      }
-
-      if (parkingAction) {
-        if (parkingAction === 'start') {
-          updateData.isTempParking = true;
-          updateData.parkingSessions = _.push({
-            startAt: db.serverDate(),
-            endAt: null,
-            durationSec: 0,
-            fee: 0
-          });
-        } else if (parkingAction === 'end') {
-          updateData.isTempParking = false;
-          const doc = await db.collection('trip_runtime').doc(runtimeId).get();
-          const sessions = getSingleDoc(doc)?.parkingSessions || [];
-          if (sessions.length > 0) {
-            const lastSession = sessions[sessions.length - 1];
-            if (!lastSession.endAt) {
-              lastSession.endAt = new Date();
-            }
-            updateData.parkingSessions = sessions;
+      if (parkingAction && !['start', 'end'].includes(parkingAction)) return fail(res, requestId, 'INVALID_PARKING_ACTION', '停车操作无效');
+      const numericDistanceIncrement = distanceIncrement === undefined ? 0 : Number(distanceIncrement);
+      if (!Number.isFinite(numericDistanceIncrement) || numericDistanceIncrement < 0) return fail(res, requestId, 'INVALID_DISTANCE', '里程无效');
+      const point = location ? { lat: Number(location.lat ?? location.latitude), lng: Number(location.lng ?? location.longitude) } : null;
+      if (point && (!Number.isFinite(point.lat) || !Number.isFinite(point.lng) || Math.abs(point.lat) > 90 || Math.abs(point.lng) > 180)) return fail(res, requestId, 'INVALID_LOCATION', '坐标无效');
+      const fingerprint = JSON.stringify({ distanceIncrement: numericDistanceIncrement, location: point, parkingAction: parkingAction || null });
+      const result = await runTransaction(db, async transaction => {
+        const reference = transaction.collection('trip_runtime').doc(runtimeId);
+        const current = getSingleDoc(await reference.get());
+        if (!current?.tripId || (current.openid && current.openid !== openid)) throw new Error('forbidden');
+        const trip = getSingleDoc(await transaction.collection('trips').doc(current.tripId).get());
+        if (!trip || trip.openid !== openid) throw new Error('forbidden');
+        let receipt;
+        if (operationId) {
+          receipt = transaction.collection('trip_runtime').doc('op_' + createHash('sha256').update(runtimeId + ':' + operationId).digest('hex'));
+          let previous;
+          try { previous = getSingleDoc(await receipt.get()); }
+          catch (error) { if (!isDocumentNotExistError(error)) throw error; }
+          if (previous) {
+            if (previous.fingerprint !== fingerprint) throw new Error('operation conflict');
+            return { distanceMetersRaw: Number(current.distanceMetersRaw) || 0, duplicate: true };
           }
         }
-      }
-
-      await db.collection('trip_runtime').doc(runtimeId).update(updateData);
-
-      ok(res, requestId, 'runtime updated');
+        if (trip.status !== 'active') throw new Error('trip status not allowed');
+        const now = new Date();
+        const sessions = Array.isArray(current.parkingSessions) ? current.parkingSessions.map(item => ({ ...item })) : [];
+        let parked = Boolean(current.isTempParking);
+        if (parkingAction === 'start' && !parked) {
+          sessions.push({ startAt: now, endAt: null, durationSec: 0, fee: 0 });
+          parked = true;
+        }
+        if (parkingAction === 'end' && parked) {
+          const session = sessions[sessions.length - 1];
+          if (session && !session.endAt) session.endAt = now;
+          parked = false;
+        }
+        const meters = (Number(current.distanceMetersRaw) || 0) + numericDistanceIncrement;
+        const updated = { ...current, distanceMetersRaw: meters, isTempParking: parked, parkingSessions: sessions, lastUpdateAt: now, updateTime: now };
+        if (point) updated.lastLocation = point;
+        delete updated._id;
+        await reference.set(updated);
+        if (receipt) await receipt.set({ kind: 'runtime_operation', runtimeId, fingerprint, createdAt: now });
+        return { distanceMetersRaw: meters, duplicate: false };
+      });
+      ok(res, requestId, 'runtime updated', result);
     } catch (err) {
+      if (err.message === 'forbidden') return fail(res, requestId, 1003, 'forbidden', 403);
+      if (['operation conflict', 'trip status not allowed'].includes(err.message)) return fail(res, requestId, 'RUNTIME_CONFLICT', err.message, 409);
       console.error('[TRIP] runtime update error:', err);
       fail(res, requestId, 500, 'runtime update failed', 500);
     }
@@ -732,93 +717,55 @@ function registerTripGatewayRoutes(app, deps) {
         fail(res, requestId, 1002, 'trip not found');
         return;
       }
-      if (trip.status !== 'active') {
-        fail(res, requestId, 1003, 'trip already ended or invalid');
-        return;
-      }
-      if (trip.openid !== openid) {
-        fail(res, requestId, 1004, 'forbidden');
-        return;
-      }
-
+      if (trip.openid !== openid) return fail(res, requestId, 1004, 'forbidden', 403);
       if (!(simulationEnabled() && trip.simulation === true && trip.ugvID === SIM_ID) && !isMqttConnected()) {
-        fail(res, requestId, 'BRIDGE_MQTT_UNAVAILABLE', 'MQTT is not connected, please retry later', 503);
-        return;
+        return fail(res, requestId, 'BRIDGE_MQTT_UNAVAILABLE', 'MQTT is not connected, please retry later', 503);
       }
-
-      let runtimeData = null;
-      if (trip.runtimeId) {
-        try {
-          const runtimeRes = await db.collection('trip_runtime').doc(trip.runtimeId).get();
-          runtimeData = getSingleDoc(runtimeRes);
-        } catch (e) {
-          runtimeData = null;
+      const result = await runTransaction(db, async transaction => {
+        const trip = getSingleDoc(await transaction.collection('trips').doc(tripId).get());
+        if (!trip || trip.openid !== openid) throw new Error('forbidden');
+        if (trip.status === 'completed' && trip.settleId) {
+          return { tripId, settleId: trip.settleId, totalFee: Number(trip.cost), endLocation: trip.endLocation, endLocationSource: trip.endLocationSource, endLocationReportAt: trip.endLocationReportAt };
         }
-      } else {
-        const runtimeRes = await db.collection('trip_runtime').where({ tripId }).limit(1).get();
-        runtimeData = Array.isArray(runtimeRes.data) && runtimeRes.data.length > 0 ? runtimeRes.data[0] : null;
-      }
-
-      let vehicleDoc = null;
-      if (trip.ugvID) {
-        const ugvVehicleRes = await db.collection('vehicles').where({ ugvID: trip.ugvID }).limit(1).get();
-        vehicleDoc = Array.isArray(ugvVehicleRes.data) && ugvVehicleRes.data.length > 0 ? ugvVehicleRes.data[0] : null;
-      }
-      if (!vehicleDoc && trip.vehicleId) {
-        try {
-          const vehicleRes = await db.collection('vehicles').doc(trip.vehicleId).get();
-          vehicleDoc = getSingleDoc(vehicleRes);
-        } catch (e) {
-          vehicleDoc = null;
+        if (trip.status !== 'active') throw new Error('trip status not allowed');
+        const runtimeData = trip.runtimeId ? getSingleDoc(await transaction.collection('trip_runtime').doc(trip.runtimeId).get()) : null;
+        const vehicleDoc = getSingleDoc(await transaction.collection('vehicles').doc(trip.vehicleId || trip.ugvID).get());
+        if (!vehicleDoc || (vehicleDoc.activeOrderId && vehicleDoc.activeOrderId !== tripId)) throw new Error('vehicle ownership changed');
+        const coordinates = getVehicleCoordinates(vehicleDoc);
+        const reportAt = getVehicleReportAt(vehicleDoc);
+        const ageMs = reportAt > 0 ? Date.now() - reportAt : Infinity;
+        if (!coordinates || !Number.isFinite(ageMs) || ageMs > POSITION_STALE_MS || ageMs < -POSITION_FUTURE_TOLERANCE_MS) throw new Error('vehicle position stale');
+        const distanceMeters =
+          runtimeData && Number.isFinite(Number(runtimeData.distanceMetersRaw))
+            ? Number(runtimeData.distanceMetersRaw)
+            : getSafeDistanceMeters(distance);
+        const distanceKm = distanceMeters / 1000;
+  
+        const startTime = getDate(trip.startTime);
+        const endTime = new Date();
+        const totalDurationMs = startTime ? Math.max(0, endTime.getTime() - startTime.getTime()) : 0;
+        const totalMinutes = Math.ceil(totalDurationMs / 1000 / 60);
+  
+        const parking = parkingCharges(runtimeData, endTime);
+        const parkingBlocks = parking.blocks;
+        const parkingFeeAmount = parking.amount;
+        // Match the page: total trip time remains billable during parking.
+        const timeFeeAmount = totalMinutes * DRIVE_UNIT_PRICE;
+  
+        let distanceFeeAmount = 0;
+        if (distanceKm <= BASE_KM) {
+          distanceFeeAmount = BASE_PRICE;
+        } else {
+          const extraKm = distanceKm - BASE_KM;
+          const extraUnits = Math.ceil(extraKm);
+          distanceFeeAmount = BASE_PRICE + extraUnits * EXTRA_PRICE_PER_KM;
         }
-      }
-
-      const coordinates = getVehicleCoordinates(vehicleDoc);
-      const reportAt = getVehicleReportAt(vehicleDoc);
-      const ageMs = reportAt > 0 ? Date.now() - reportAt : Number.POSITIVE_INFINITY;
-
-      if (!coordinates || !Number.isFinite(ageMs) || ageMs > POSITION_STALE_MS) {
-        fail(res, requestId, 'BRIDGE_VEHICLE_POSITION_STALE', 'vehicle position stale', 409, {
-          reportAt,
-          now: Date.now(),
-          staleMs: POSITION_STALE_MS
-        });
-        return;
-      }
-
-      const distanceMeters =
-        runtimeData && Number.isFinite(Number(runtimeData.distanceMetersRaw))
-          ? Number(runtimeData.distanceMetersRaw)
-          : getSafeDistanceMeters(distance);
-      const distanceKm = distanceMeters / 1000;
-
-      const startTime = getDate(trip.startTime);
-      const endTime = new Date();
-      const totalDurationMs = startTime ? Math.max(0, endTime.getTime() - startTime.getTime()) : 0;
-      const totalMinutes = Math.ceil(totalDurationMs / 1000 / 60);
-
-      const parking = parkingCharges(runtimeData, endTime);
-      const parkingBlocks = parking.blocks;
-      const parkingFeeAmount = parking.amount;
-      // Match the page: total trip time remains billable during parking.
-      const timeFeeAmount = totalMinutes * DRIVE_UNIT_PRICE;
-
-      let distanceFeeAmount = 0;
-      if (distanceKm <= BASE_KM) {
-        distanceFeeAmount = BASE_PRICE;
-      } else {
-        const extraKm = distanceKm - BASE_KM;
-        const extraUnits = Math.ceil(extraKm);
-        distanceFeeAmount = BASE_PRICE + extraUnits * EXTRA_PRICE_PER_KM;
-      }
-
-      const totalFee = timeFeeAmount + distanceFeeAmount + parkingFeeAmount;
-      const refundAmount = parseFloat(Math.max(0, DEPOSIT_AMOUNT - totalFee).toFixed(2));
-      const extraPayAmount = parseFloat(Math.max(0, totalFee - DEPOSIT_AMOUNT).toFixed(2));
-      const paymentStatus = extraPayAmount > 0 ? 'pending' : 'paid';
-      const settlementStatus = refundAmount > 0 ? 'refunded' : (extraPayAmount > 0 ? 'pending_payment' : 'completed');
-
-      const result = await runTransaction(db, async (transaction) => {
+  
+        const totalFee = timeFeeAmount + distanceFeeAmount + parkingFeeAmount;
+        const refundAmount = parseFloat(Math.max(0, DEPOSIT_AMOUNT - totalFee).toFixed(2));
+        const extraPayAmount = parseFloat(Math.max(0, totalFee - DEPOSIT_AMOUNT).toFixed(2));
+        const paymentStatus = extraPayAmount > 0 ? 'pending' : 'paid';
+        const settlementStatus = refundAmount > 0 ? 'refunded' : (extraPayAmount > 0 ? 'pending_payment' : 'completed');
         const settleRes = await transaction.collection('trip_settlements').add({
           scenicAreaId: trip.scenicAreaId || defaultScenicAreaId,
           tripId,
@@ -826,6 +773,7 @@ function registerTripGatewayRoutes(app, deps) {
           orderNo: trip.orderNo || tripId,
           openid,
           vehicleId: trip.vehicleId,
+          simulation: trip.simulation === true,
           pricingVersion: PRICING_VERSION,
           depositAmount: DEPOSIT_AMOUNT,
           fee: {
@@ -921,6 +869,8 @@ function registerTripGatewayRoutes(app, deps) {
         fail(res, requestId, 1002, 'trip not found');
         return;
       }
+      if (err.message === 'forbidden') return fail(res, requestId, 1004, 'forbidden', 403);
+      if (['trip status not allowed', 'vehicle ownership changed', 'vehicle position stale'].includes(err.message)) return fail(res, requestId, 'TRIP_END_CONFLICT', err.message, 409);
       console.error('[TRIP] end error:', err);
       fail(res, requestId, 500, 'endTrip failed', 500);
     }
@@ -961,11 +911,12 @@ function registerTripGatewayRoutes(app, deps) {
         });
 
         if (trip.vehicleId) {
-          await transaction.collection('vehicles').doc(trip.vehicleId).update({
-            status: 'available',
-            activeOrderId: null,
-            updateTime: db.serverDate()
-          });
+          const vehicle = getSingleDoc(await transaction.collection('vehicles').doc(trip.vehicleId).get());
+          if (vehicle?.activeOrderId === tripId) {
+            await transaction.collection('vehicles').doc(trip.vehicleId).update({
+              status: 'available', activeOrderId: null, updateTime: db.serverDate()
+            });
+          }
         }
 
         return { skipped: false };
@@ -1009,7 +960,7 @@ function registerTripGatewayRoutes(app, deps) {
       );
 
       if ((result.data || []).some(trip => trip.paymentProvider === 'wechat') && !signedIdentityMatches(req, paymentIdentity, openid)) return fail(res, requestId, 'PAYMENT_IDENTITY_REQUIRED', '支付身份已过期，请重新登录', 401);
-      const list = sortTripsByLatest(result.data || []).map(formatCompletedTrip);
+      const list = await Promise.all(sortTripsByLatest(result.data || []).map(async trip => ({ ...formatCompletedTrip(trip), billing: await readTripBilling(db, trip) })));
       ok(res, requestId, 'ok', list);
     } catch (err) {
       if (err && err.code === 'DB_TIMEOUT') {
@@ -1083,6 +1034,7 @@ function registerTripGatewayRoutes(app, deps) {
           tripId: trip._id
         },
         settlement,
+        billing: await readTripBilling(db, trip, settlement),
         runtime
       });
     } catch (err) {

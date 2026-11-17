@@ -1,14 +1,15 @@
-<view class="oMo-flex-col page {{loaded ? 'fade-in' : ''}}">
-  <view class="oMo-flex-col section">
-    <view class="oMo-flex-row oMo-relative oMo-justify-center oMo-items-center" style="width: 100%;">
-      <view class="oMo-flex-col oMo-justify-start oMo-items-center oMo-self-start image-wrapper pos-left" bind:tap="onClick" hover-class="tap-press">
-        <image class="image" src="/pictures/dengdaiquche/home.png" />
+<import src="../../components/payment-success/content.wxml" />
+<view class="omo-boarding omo-wait omo-visual omo-navigation-page oMo-flex-col page {{loaded ? 'fade-in' : ''}}" style="padding-top: {{omoNavigationTop}}px;">
+  <view class="omo-header-shell oMo-flex-col section">
+    <view class="omo-header-row">
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center oMo-self-start image-wrapper pos-left" bind:tap="onClick" hover-class="tap-press">
+        <image class="image" src="/pictures/dengdaiquche/home.png"  mode="aspectFit" />
       </view>
-      <image class="image_2" src="/pictures/dengdaiquche/oMo_logo.png" />
-      <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2 pos-right" bind:tap="onClick_1" hover-class="tap-press">
-        <image class="image" src="/pictures/dengdaiquche/help_center.png" />
+<view class="omo-header-wordmark"><image class="omo-header-logo image_2" src="/pictures/dengdaiquche/oMo_logo.png"  mode="aspectFit" /></view>
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2 pos-right" bind:tap="onClick_1" hover-class="tap-press">
+        <image class="image" src="/pictures/dengdaiquche/help_center.png"  mode="aspectFit" />
       </view>
-    </view>
+</view>
     <view class="oMo-flex-col oMo-items-center oMo-mt-16">
       <text class="font text">等待车辆到达</text>
       <view class="section_2 mt-7"></view>
@@ -79,7 +80,7 @@
       </button>
       <button
         wx:if="{{showBoardingConfirm}}"
-        class="btn-confirm"
+        class="btn-confirm omo-primary"
         bindtap="onConfirmBoarding"
         loading="{{manualModeConfirming}}"
         disabled="{{manualModeConfirming}}"
@@ -87,9 +88,11 @@
       >
         {{manualModeConfirming ? '正在切换手动模式...' : '我已上车，确认切换手动驾驶'}}
       </button>
-      <button class="btn-cancel" bindtap="onCancelWait" hover-class="tap-press">
+      <button class="btn-cancel omo-secondary" bindtap="onCancelWait" hover-class="tap-press">
         取消叫车
       </button>
     </view>
   </view>
 </view>
+
+<cover-view wx:if="{{showPaymentSuccess && !manualModeConfirming && !emergencyStopSending}}" class="payment-success-overlay" catchtap="dismissPaymentSuccess" catchtouchmove="blockPaymentSuccessTouch"><template is="payment-success-content" /></cover-view>

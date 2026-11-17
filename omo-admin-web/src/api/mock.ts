@@ -1,6 +1,8 @@
+import { emptyCategoryTotals } from '@/utils/data-category';
 import type { AdminApi } from './contract';
 import type { FeatureCollection } from 'geojson';
 import type {
+  CategorizedRecord,
   FinancialAdjustment,
   HealthLevel,
   Order,
@@ -15,10 +17,20 @@ const nowIso = (offsetMinutes = 0) => new Date(Date.now() + offsetMinutes * 60_0
 const id = (prefix: string) => `${prefix}_${crypto.randomUUID()}`;
 const pause = (ms = 140) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Picked on Tencent's visible road centreline, 2026-10-29. Mock display data only.
 const tianmaRoute = [
-  [112.94658, 28.17072], [112.94662, 28.17068], [112.94668, 28.17062], [112.94675, 28.17055],
-  [112.94684, 28.17047], [112.94695, 28.17040], [112.94706, 28.17034], [112.94718, 28.17030],
-  [112.94730, 28.17027], [112.94742, 28.17025], [112.94753, 28.17024], [112.94764, 28.17025],
+  [112.946312, 28.171631],
+  [112.946312, 28.171441],
+  [112.946324, 28.171251],
+  [112.946361, 28.171061],
+  [112.94641, 28.170871],
+  [112.946472, 28.170681],
+  [112.946546, 28.170491],
+  [112.946632, 28.170301],
+  [112.946737, 28.170111],
+  [112.946884, 28.169921],
+  [112.947075, 28.169731],
+  [112.947137, 28.169579],
 ];
 const lakeRoute = [
   [112.9871, 28.2012], [112.9878, 28.2016], [112.9887, 28.2018], [112.9895, 28.2015],
@@ -35,7 +47,7 @@ function routeFeature(coordinates: number[][]): FeatureCollection {
 const scenicAreas: ScenicArea[] = [
   {
     id: 'tianmashan', name: '天马山景区', shortName: '天马山', status: 'active',
-    centerGcj02: { longitude: 112.9471, latitude: 28.17045 }, zoom: 17,
+    centerGcj02: { longitude: 112.946725, latitude: 28.170605 }, zoom: 17.8,
     routeGeoJson: routeFeature(tianmaRoute),
   },
   {
@@ -46,10 +58,10 @@ const scenicAreas: ScenicArea[] = [
 ];
 
 const vehicles: Vehicle[] = [
-  { id: 'veh-0008', scenicAreaId: 'tianmashan', vehicleNo: 'OMO-0008', status: 'active', batteryPercent: 76, heartbeatAt: nowIso(-0.2), positionWgs84: { longitude: 112.94123, latitude: 28.17361 }, positionGcj02: { longitude: 112.94684, latitude: 28.17047 }, activeOrderId: 'trip-24081201', speedKph: 4.2 },
-  { id: 'veh-0012', scenicAreaId: 'tianmashan', vehicleNo: 'OMO-0012', status: 'available', batteryPercent: 92, heartbeatAt: nowIso(-0.4), positionWgs84: { longitude: 112.94170, latitude: 28.17314 }, positionGcj02: { longitude: 112.94730, latitude: 28.17027 }, speedKph: 0 },
-  { id: 'veh-0016', scenicAreaId: 'tianmashan', vehicleNo: 'OMO-0016', status: 'charging', batteryPercent: 34, heartbeatAt: nowIso(-1.2), positionWgs84: { longitude: 112.94112, latitude: 28.17384 }, positionGcj02: { longitude: 112.94658, latitude: 28.17072 }, speedKph: 0 },
-  { id: 'veh-0019', scenicAreaId: 'tianmashan', vehicleNo: 'OMO-0019', status: 'offline', batteryPercent: 18, heartbeatAt: nowIso(-24), positionWgs84: { longitude: 112.94146, latitude: 28.17329 }, positionGcj02: { longitude: 112.94706, latitude: 28.17034 }, speedKph: 0 },
+  { id: 'veh-0008', scenicAreaId: 'tianmashan', vehicleNo: 'OMO-0008', status: 'active', batteryPercent: 76, heartbeatAt: nowIso(-0.2), positionWgs84: { longitude: 112.94100893, latitude: 28.17417334 }, positionGcj02: { longitude: 112.946472, latitude: 28.170681 }, activeOrderId: 'trip-24081201', speedKph: 4.2 },
+  { id: 'veh-0012', scenicAreaId: 'tianmashan', vehicleNo: 'OMO-0012', status: 'available', batteryPercent: 92, heartbeatAt: nowIso(-0.4), positionWgs84: { longitude: 112.94167235, latitude: 28.17306999 }, positionGcj02: { longitude: 112.947137, latitude: 28.169579 }, speedKph: 0 },
+  { id: 'veh-0016', scenicAreaId: 'tianmashan', vehicleNo: 'OMO-0016', status: 'charging', batteryPercent: 34, heartbeatAt: nowIso(-1.2), positionWgs84: { longitude: 112.94086125, latitude: 28.17474366 }, positionGcj02: { longitude: 112.946324, latitude: 28.171251 }, speedKph: 0 },
+  { id: 'veh-0019', scenicAreaId: 'tianmashan', vehicleNo: 'OMO-0019', status: 'offline', batteryPercent: 18, heartbeatAt: nowIso(-24), positionWgs84: { longitude: 112.94127331, latitude: 28.17360280 }, positionGcj02: { longitude: 112.946737, latitude: 28.170111 }, speedKph: 0 },
   { id: 'veh-demo-01', scenicAreaId: 'lakeside-demo', vehicleNo: 'DEMO-01', status: 'available', batteryPercent: 88, heartbeatAt: nowIso(-0.1), positionWgs84: { longitude: 112.9817, latitude: 28.2042 }, positionGcj02: { longitude: 112.9878, latitude: 28.2016 }, speedKph: 0, isDemo: true },
   { id: 'veh-demo-02', scenicAreaId: 'lakeside-demo', vehicleNo: 'DEMO-02', status: 'fault', batteryPercent: 43, heartbeatAt: nowIso(-8), positionWgs84: { longitude: 112.9834, latitude: 28.2034 }, positionGcj02: { longitude: 112.9895, latitude: 28.2015 }, speedKph: 0, isDemo: true },
 ];
@@ -70,6 +82,18 @@ const settlements: Settlement[] = [
   { id: 'settle-2', scenicAreaId: 'tianmashan', orderId: 'trip-24081190', orderNo: 'OM202608090018', originalAmountCents: 4730, adjustmentAmountCents: 0, effectiveAmountCents: 4730, paymentStatus: 'demo_paid', settledAt: nowIso(-1108), adjustments: [] },
   { id: 'settle-demo-1', scenicAreaId: 'lakeside-demo', orderId: 'trip-demo-01', orderNo: 'DEMO202608001', originalAmountCents: 2900, adjustmentAmountCents: 0, effectiveAmountCents: 2900, paymentStatus: 'demo_paid', settledAt: nowIso(-239), adjustments: [], isDemo: true },
 ];
+
+for (const row of [...scenicAreas, ...vehicles, ...orders, ...settlements]) {
+  row.dataCategory = 'test';
+  row.categoryReason = '隔离测试环境预置数据';
+}
+for (const row of scenicAreas) { row.routeSource = 'preset'; row.routeVerification = 'pending'; }
+function totals(rows: CategorizedRecord[]) {
+  return rows.reduce((result, row) => { result[row.dataCategory || 'unverified']++; return result; }, emptyCategoryTotals());
+}
+function amounts(rows: Settlement[]) {
+  return rows.reduce((result, row) => { result[row.dataCategory || 'unverified'] += row.effectiveAmountCents; return result; }, emptyCategoryTotals());
+}
 
 let healthScenario: HealthLevel = 'degraded';
 const commands: VehicleCommand[] = [];
@@ -119,16 +143,20 @@ export const mockApi: AdminApi = {
     return { user: { id: 'admin-demo', username: 'admin', displayName: '超级管理员', role: 'super_admin', mustChangePassword: false }, csrfToken: 'mock-csrf-token', expiresAt: nowIso(480) };
   },
   async changePassword() { await pause(); },
-  async overview(scenicAreaId) {
+  async overview(scenicAreaId, category) {
     await pause();
-    const scopedVehicles = scoped(vehicles, scenicAreaId);
-    const scopedOrders = scoped(orders, scenicAreaId);
-    const scopedSettlements = scoped(settlements, scenicAreaId);
+    const allVehicles = scoped(vehicles, scenicAreaId);
+    const allOrders = scoped(orders, scenicAreaId);
+    const allSettlements = scoped(settlements, scenicAreaId);
+    const scopedVehicles = category ? allVehicles.filter(row => row.dataCategory === 'business') : allVehicles;
+    const scopedOrders = category ? allOrders.filter(row => row.dataCategory === 'business') : allOrders;
+    const scopedSettlements = category ? allSettlements.filter(row => row.dataCategory === 'business') : allSettlements;
     const systemHealth = health(healthScenario);
     const shanghaiDate = (value: string | number | Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
     const today = shanghaiDate(Date.now());
     const todaySettlements = scopedSettlements.filter((item) => shanghaiDate(item.settledAt) === today);
     return {
+      ...(category ? { dataBreakdown: { vehicles: totals(allVehicles), orders: totals(allOrders), settlements: totals(allSettlements), settlementAmounts: amounts(allSettlements) } } : {}),
       updatedAt: nowIso(),
       scenicAreaId: scenicAreaId || 'all',
       vehicles: {
@@ -150,7 +178,7 @@ export const mockApi: AdminApi = {
         effectiveAmountCentsToday: todaySettlements.reduce((sum, item) => sum + item.effectiveAmountCents, 0),
       },
       health: { level: systemHealth.level, incidentCount: systemHealth.incidents.length },
-      recentOrders: structuredClone(scopedOrders.slice(0, 5)),
+      recentOrders: structuredClone(allOrders.filter(row => !category || category === 'all' || row.dataCategory === category).slice(0, 5)),
       activeVehicles: structuredClone(scopedVehicles.filter((item) => item.status === 'active').slice(0, 4)),
     };
   },
@@ -173,7 +201,9 @@ export const mockApi: AdminApi = {
       const keyword = query.keyword.toLowerCase();
       items = items.filter((item) => [item.orderNo, item.vehicleNo, item.userMasked].some((value) => value.toLowerCase().includes(keyword)));
     }
-    return { items: structuredClone(items.slice((page - 1) * pageSize, page * pageSize)), total: items.length, page, pageSize };
+    const categoryTotals = totals(items);
+    items = items.filter(row => !query.dataCategory || query.dataCategory === 'all' || row.dataCategory === query.dataCategory);
+    return { items: structuredClone(items.slice((page - 1) * pageSize, page * pageSize)), total: items.length, page, pageSize, categoryTotals };
   },
   async order(orderId) {
     await pause(); const found = orders.find((item) => item.id === orderId); if (!found) throw new Error('订单不存在'); return structuredClone(found);
@@ -183,21 +213,36 @@ export const mockApi: AdminApi = {
     found.notes ||= []; found.notes.push({ id: id('note'), orderId, content, createdAt: nowIso(), createdBy: '超级管理员' }); found.noteCount = found.notes.length;
     return structuredClone(found);
   },
-  async financeSummary(scenicAreaId) {
-    await pause(); const items = scoped(settlements, scenicAreaId);
+  async deleteOrderNote(orderId, noteId) {
+    await pause();
+    const order = orders.find(item => item.id === orderId);
+    if (!order) throw new Error('订单不存在');
+    const owner = orders.find(item => item.notes?.some(note => note.id === noteId));
+    if (owner && owner.id !== orderId) throw new Error('备注不存在或不属于当前订单');
+    order.notes = (order.notes || []).filter(note => note.id !== noteId);
+    order.noteCount = order.notes.length;
+    return structuredClone(order);
+  },
+  async financeSummary(scenicAreaId, category) {
+    await pause(); const allItems = scoped(settlements, scenicAreaId);
+    const items = category ? allItems.filter(row => row.dataCategory === 'business') : allItems;
     return {
+      ...(category ? { categoryTotals: totals(allItems), categoryAmounts: amounts(allItems), billConfirmedAmountCents: null } : {}),
       originalAmountCents: items.reduce((sum, item) => sum + item.originalAmountCents, 0),
       adjustmentAmountCents: items.reduce((sum, item) => sum + item.adjustmentAmountCents, 0),
       effectiveAmountCents: items.reduce((sum, item) => sum + item.effectiveAmountCents, 0),
       settlementCount: items.length,
-      trend: [6, 5, 4, 3, 2, 1, 0].map((daysAgo, index) => ({ date: new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10), amountCents: 1800 + index * 410 + (index % 2) * 680 })),
+      trend: [6, 5, 4, 3, 2, 1, 0].map((daysAgo, index) => ({ date: new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10), amountCents: category ? 0 : 1800 + index * 410 + (index % 2) * 680 })),
     };
   },
   async settlements(query) {
     await pause(); const page = query.page || 1; const pageSize = query.pageSize || 20;
     let items = scoped(settlements, query.scenicAreaId);
     if (query.keyword) items = items.filter((item) => item.orderNo.toLowerCase().includes(query.keyword!.toLowerCase()));
-    return { items: structuredClone(items.slice((page - 1) * pageSize, page * pageSize)), total: items.length, page, pageSize };
+    const categoryTotals = totals(items);
+    const categoryAmounts = amounts(items);
+    items = items.filter(row => !query.dataCategory || query.dataCategory === 'all' || row.dataCategory === query.dataCategory);
+    return { items: structuredClone(items.slice((page - 1) * pageSize, page * pageSize)), total: items.length, page, pageSize, categoryTotals, categoryAmounts };
   },
   async settlement(settlementId) {
     await pause(); const found = settlements.find((item) => item.id === settlementId); if (!found) throw new Error('结算不存在'); return structuredClone(found);

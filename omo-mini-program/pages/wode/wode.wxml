@@ -1,4 +1,4 @@
-<view class="oMo-flex-col page">
+<view class="omo-visual oMo-flex-col page">
   <view class="oMo-flex-col page-content">
     <view class="oMo-flex-col oMo-self-stretch">
       <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper">
@@ -11,7 +11,7 @@
       
       <view class="oMo-flex-col menu-list mt-31">
         <!-- User Profile Card -->
-        <view class="oMo-flex-row section" bindtap="onClick" hover-class="tap-press">
+        <view class="oMo-flex-row section omo-panel" bindtap="onClick" hover-class="tap-press">
           <view class="oMo-flex-col oMo-justify-start oMo-items-center oMo-self-center image-wrapper_2">
             <image
               class="image_2"
@@ -25,7 +25,7 @@
         </view>
 
         <!-- Menu Items -->
-        <view class="oMo-flex-row oMo-justify-between oMo-items-center menu-item" bindtap="onClick" hover-class="tap-press">
+        <view class="oMo-flex-row oMo-justify-between oMo-items-center menu-item omo-panel" bindtap="onClick" hover-class="tap-press">
           <view class="oMo-flex-row oMo-items-center">
             <image class="oMo-shrink-0 image_3" src="../../pictures/wode/order_management.png" />
             <text class="font text_2 oMo-ml-14" style="font-weight: 600;">订单管理</text>
@@ -33,7 +33,7 @@
           <image class="image_4" src="../../pictures/wode/click_logo.png" />
         </view>
 
-        <view class="oMo-flex-row oMo-justify-between oMo-items-center menu-item" bindtap="onClick_1" hover-class="tap-press">
+        <view class="oMo-flex-row oMo-justify-between oMo-items-center menu-item omo-panel" bindtap="onClick_1" hover-class="tap-press">
           <view class="oMo-flex-row oMo-items-center">
             <image class="oMo-shrink-0 image_6" src="../../pictures/wode/my_message.png" />
             <text class="font text_3 ml-13" style="font-weight: 600;">我的消息</text>
@@ -41,7 +41,7 @@
           <image class="image_4" src="../../pictures/wode/click_logo.png" />
         </view>
 
-        <view class="oMo-flex-row oMo-justify-between oMo-items-center menu-item" bindtap="onClick_2" hover-class="tap-press">
+        <view class="oMo-flex-row oMo-justify-between oMo-items-center menu-item omo-panel" bindtap="onClick_2" hover-class="tap-press">
           <view class="oMo-flex-row oMo-items-center">
             <image class="oMo-shrink-0 image_8" src="../../pictures/wode/help_center.png" />
             <text class="font text_4 oMo-ml-12" style="font-weight: 600;">帮助中心</text>
@@ -49,7 +49,7 @@
           <image class="image_4" src="../../pictures/wode/click_logo.png" />
         </view>
 
-        <view class="oMo-flex-row oMo-justify-between oMo-items-center menu-item" bindtap="onClick_3" hover-class="tap-press">
+        <view class="oMo-flex-row oMo-justify-between oMo-items-center menu-item omo-panel" bindtap="onClick_3" hover-class="tap-press">
           <view class="oMo-flex-row oMo-items-center">
             <image class="oMo-shrink-0 image_9" src="../../pictures/wode/laws_policy.png" />
             <text class="font oMo-ml-10" style="font-weight: 600;">法律条款及隐私政策</text>
@@ -65,28 +65,17 @@
     </view>
   </view>
   
-  <view class="oMo-flex-col oMo-justify-start section_7 bottom-nav">
-    <view class="oMo-flex-row">
-      <view class="oMo-flex-col oMo-items-center group_3 group_1" bindtap="onClick_4" hover-class="tap-press">
-        <image
-          class="image_10"
-          src="../../pictures/wode/shouye.png"
-        />
-        <text class="font_2 text_5 mt-7">首页</text>
+  <view class="omo-bottom-nav">
+    <view class="omo-nav-item" bindtap="onClick_4" hover-class="omo-nav-pressed" role="button" aria-label="首页">
+      <image class="omo-nav-icon" src="../../pictures/wode/shouye.png" mode="aspectFit" />
+      <text class="omo-nav-label">首页</text>
+    </view>
+    <view class="omo-nav-item omo-nav-item-active" hover-class="omo-nav-pressed" role="button" aria-label="我的，当前页面">
+      <view class="omo-nav-icon">
+        <image class="omo-nav-person-head" src="../../pictures/wode/wode2.png" mode="aspectFit" />
+        <image class="omo-nav-person-body" src="../../pictures/wode/wode1.png" mode="aspectFit" />
       </view>
-      <view class="oMo-flex-col group_3 group_6 ml-39">
-        <image
-          class="oMo-shrink-0 oMo-self-center image_11"
-          src="../../pictures/wode/wode2.png"
-        />
-        <view class="oMo-flex-col oMo-justify-start oMo-items-center oMo-self-stretch oMo-relative group_4">
-          <text class="font_2 text_6">我的</text>
-          <image
-            class="image_12 pos_4"
-            src="../../pictures/wode/wode1.png"
-          />
-        </view>
-      </view>
+      <text class="omo-nav-label">我的</text>
     </view>
   </view>
 </view>

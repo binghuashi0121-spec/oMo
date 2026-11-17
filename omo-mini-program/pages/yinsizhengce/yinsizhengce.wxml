@@ -1,34 +1,23 @@
-<view class="oMo-flex-col page">
-  <view class="oMo-flex-col oMo-justify-start oMo-items-center oMo-relative section">
-    <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper pos" bind:tap="onClick" hover-class="tap-press">
+<view class="omo-visual omo-account omo-reading omo-privacy omo-navigation-page oMo-flex-col page" style="padding-top: {{omoNavigationTop}}px;">
+  <view class="omo-header-shell"><view class="omo-header-row"><view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper pos" bind:tap="onClick" hover-class="tap-press">
       <image
         class="image"
         src="../../pictures/yinsizhengce/back.png"
-      />
-    </view>
-    <image
-      class="oMo-relative image_2"
+       mode="aspectFit" />
+    </view><view class="omo-header-wordmark"><image
+      class="omo-header-logo oMo-relative image_2"
       src="../../pictures/yinsizhengce/oMo_logo.png"
-    />
-  </view>
+     mode="aspectFit" /></view><view></view></view></view>
   <view class="oMo-flex-col group">
     <view class="oMo-flex-col oMo-justify-start oMo-self-stretch group_2">
-      <view class="oMo-flex-col section_2">
+      <view class="omo-reading-panel oMo-flex-col section_2">
         <text class="oMo-self-center text">个人隐私政策</text>
         <view class="oMo-flex-col oMo-self-stretch oMo-mt-18">
-          <text class="oMo-self-start font">概述</text>
-          <text class="oMo-self-stretch font">
-              
-            本小程序由鸥眸科技有限公司运营，致力于保护您的个人信息安全。本政策适用于鸥眸共享车小程序的服务及功能，请您务必认真阅读本政策，在确认充分了解并同意后使用鸥眸共享车服务。若您/您的监护人不同意本政策任何内容，应立即停止使用。
-          </text>
-          <text class="oMo-self-stretch font">
-              
-            本隐私政策将根据鸥眸共享车的具体业务功能，向您说明各业务功能收集的个人信息类型、收集目的、收集方式，以及拒绝提供个人信息可能导致的结果。我们将严格遵循合法、正当、必要的原则，收集、使用用户信息，用户拒绝提供非必要信息或者附加功能所需信息时，仍然能够使用核心功能。
-          </text>
-          <text class="oMo-self-start font text_2">
-            我们将按照本政策收集、使用您的个人信息，以便向您提供相关产品或者服务。如对本政策内容有任何疑问、意见或建议，您可通过本政策明示的联系方式与我们联系，我们会尽快为您作出解答。
-          </text>
-          <text class="oMo-self-start font">本隐私政策将帮助您了解以下内容：</text>
+          <text class="omo-reading-heading oMo-self-start font">概述</text>
+          <text class="oMo-self-stretch font">本小程序由鸥眸科技有限公司运营，致力于保护您的个人信息安全。本政策适用于鸥眸共享车小程序的服务及功能，请您务必认真阅读本政策，在确认充分了解并同意后使用鸥眸共享车服务。若您/您的监护人不同意本政策任何内容，应立即停止使用。</text>
+          <text class="oMo-self-stretch font">本隐私政策将根据鸥眸共享车的具体业务功能，向您说明各业务功能收集的个人信息类型、收集目的、收集方式，以及拒绝提供个人信息可能导致的结果。我们将严格遵循合法、正当、必要的原则，收集、使用用户信息，用户拒绝提供非必要信息或者附加功能所需信息时，仍然能够使用核心功能。</text>
+          <text class="oMo-self-start font text_2">我们将按照本政策收集、使用您的个人信息，以便向您提供相关产品或者服务。如对本政策内容有任何疑问、意见或建议，您可通过本政策明示的联系方式与我们联系，我们会尽快为您作出解答。</text>
+          <text class="omo-reading-heading oMo-self-start font">本隐私政策将帮助您了解以下内容：</text>
           <text class="oMo-self-stretch font">1.我们如何收集您的个人信息</text>
           <text class="oMo-self-stretch font">2.我们如何使用您的个人信息</text>
           <text class="oMo-self-stretch font">3.设备权限调用</text>
@@ -39,7 +28,7 @@
           <text class="oMo-self-stretch font">8.隐私政策更新</text>
           <text class="oMo-self-stretch font">9.如何联系我们</text>
 
-          <text class="oMo-self-start font">1.我们如何收集您的个人信息</text>
+          <text class="omo-reading-heading oMo-self-start font">1.我们如何收集您的个人信息</text>
           <text class="oMo-self-stretch font">1.1 为了创建和维护您的账号</text>
           <text class="oMo-self-stretch font">1）您使用鸥眸共享车服务前，需要在该小程序上创建账号。您需要向我们提供您的手机号码，我们以此为您创建账号并提供鸥眸共享车服务。如果您拒绝提供上述信息，将无法为您创建账号并提供服务。</text>
           <text class="oMo-self-stretch font">2）身份信息，为了核实您的身份，维护平台安全秩序，根据相关法律法规要求，我们还需要您提供您的姓名、身份证或者其他身份证明，用于实名认证和驾驶资格验证。</text>
@@ -60,7 +49,7 @@
           <text class="oMo-self-stretch font">1.5 业务功能的更新</text>
           <text class="oMo-self-stretch font">请您理解，我们向您提供的功能和服务是不断更新和发展的，如果某一功能或服务未在前述说明中且收集了您的信息，我们会通过页面提示、交互流程、网站公告、另行签署协议等方式另行向您说明信息收集的内容、范围和目的，以征得您的同意。</text>
 
-          <text class="oMo-self-start font">2.我们如何使用您的个人信息</text>
+          <text class="omo-reading-heading oMo-self-start font">2.我们如何使用您的个人信息</text>
           <text class="oMo-self-stretch font">2.1 您的个人信息会被用于“我们如何收集您的个人信息”条款明确列明的使用场景。</text>
           <text class="oMo-self-stretch font">2.2 您的个人信息可能被用于以下与上述条款所声称的目的具有直接或合理关联的场景：</text>
           <text class="oMo-self-stretch font">1）我们可能对用户个人信息进行去标识化处理后，以统计数据为基础设计、开发、推广全新的产品及服务。我们承诺在使用个人信息的过程中，不会侵害公民、法人和其他组织的合法权益，不会危害国家安全、荣誉和利益。</text>
@@ -69,7 +58,7 @@
           <text class="oMo-self-stretch font">2.4 另外，根据相关法律法规及国家标准，以下情形中，我们可能会收集、使用您的相关个人信息无需征求您的授权同意：</text>
           <text class="oMo-self-stretch font">1）与国家安全、国防安全直接相关的；2）与公共安全、公共卫生、重大公共利益直接相关的；3）与犯罪侦查、起诉、审判和判决执行等直接相关的；4）出于维护个人信息主体或其他个人的生命、财产等重大合法权益但又很难得到本人同意的；5）所收集的个人信息是个人信息主体自行向社会公众公开的；6）从合法公开披露的信息中收集个人信息的，如合法的新闻报道、政府信息公开等渠道；7）其他法律法规等规定的情形。</text>
 
-          <text class="oMo-self-start font">3.设备权限调用</text>
+          <text class="omo-reading-heading oMo-self-start font">3.设备权限调用</text>
           <text class="oMo-self-stretch font">Android 系统权限调用：</text>
           <text class="oMo-self-stretch font">- 开启蓝牙：辅助共享车开关锁（用户可关闭）</text>
           <text class="oMo-self-stretch font">- 摄像头：用于扫码用车；上传故障设备招牌；人脸识别（用户可关闭）</text>
@@ -83,7 +72,7 @@
           <text class="oMo-self-stretch font">- 设备识别信息：用于确定用户身份，用于风控措施（用户可关闭）</text>
           <text class="oMo-self-stretch font">- 通知：提醒用户不要忘记还车、还车时不要遗落物品（用户可关闭）</text>
 
-          <text class="oMo-self-start font">4.我们如何保存和保护您的个人信息</text>
+          <text class="omo-reading-heading oMo-self-start font">4.我们如何保存和保护您的个人信息</text>
           <text class="oMo-self-stretch font">4.1 信息的保存</text>
           <text class="oMo-self-stretch font">1）我们收集的您的个人信息，只在中国内地存储和使用。</text>
           <text class="oMo-self-stretch font">2）用户使用小程序服务期间，我们会持续保存用户的个人信息。</text>
@@ -96,7 +85,7 @@
           <text class="oMo-self-stretch font">b) 严格控制数据访问权限，设立完善的敏感数据访问权限申请、审批制度。</text>
           <text class="oMo-self-stretch font">c) 建立数据安全监控和审计制度，进行全面数据安全控制。</text>
 
-          <text class="oMo-self-start font">5.我们如何共享、转让、公开披露您的个人信息以及所接入的第三方</text>
+          <text class="omo-reading-heading oMo-self-start font">5.我们如何共享、转让、公开披露您的个人信息以及所接入的第三方</text>
           <text class="oMo-self-stretch font">5.1 共享是指鸥眸共享车向其他个人信息控制者提供个人信息，且双方分别对个人信息拥有独立控制权的过程。鸥眸共享车不会对外共享您的个人信息，但下列情况除外：</text>
           <text class="oMo-self-stretch font">1）在获取明确同意情况下的共享：获得您的明确同意后，我们会向您指定的第三方共享您授权范围内的信息。</text>
           <text class="oMo-self-stretch font">2）在法定情形下的共享：我们可能会根据法律法规规定、诉讼争议解决需要，或按行政、司法机关依法提出的要求，对外共享您的个人信息。</text>
@@ -113,18 +102,18 @@
           <text class="oMo-self-stretch font">e) 我们会与共享个人信息的公司、组织和个人签署严格的保密协议，要求他们严格按照本政策声明的目的使用个人信息以及采取相关的保密和安全措施来处理个人信息。</text>
           <text class="oMo-self-stretch font">5.2 第三方 SDK 接入：为保障景区无人智能驾驶共享车小程序相关功能的实现与应用的稳定运行，我们可能会接入由第三方提供的软件开发包（SDK）以实现相关目的。</text>
 
-          <text class="oMo-self-start font">6.您的用户权利</text>
+          <text class="omo-reading-heading oMo-self-start font">6.您的用户权利</text>
           <text class="oMo-self-stretch font">6.1 访问权：您可以通过以下方式访问个人信息：个人中心-个人信息。</text>
           <text class="oMo-self-stretch font">6.2 更正权：当您需要更新您的个人信息，或发现我们收集、存储的个人信息有错误时，您有权做出更正或更新：</text>
           <text class="oMo-self-stretch font">1) 客服申请。您可以通过拨打客服电话、提出申请，客服确认后、提交公司审核团队处理。</text>
           <text class="oMo-self-stretch font">2) 自行更正。如果您通过鸥眸共享车使用，您可以直接在鸥眸共享车小程序上更正您提交的个人信息。</text>
           <text class="oMo-self-stretch font">6.3 删除权、注销账号：如您希望删除个人信息或注销账号，可以通过电话联系客服，提交删除或注销申请。</text>
 
-          <text class="oMo-self-start font">7.未成年人的个人信息保护</text>
+          <text class="omo-reading-heading oMo-self-start font">7.未成年人的个人信息保护</text>
           <text class="oMo-self-stretch font">我们非常重视对未成年人个人信息的保护。我们将根据国家相关法律法规的规定保护、处理未成年人的信息。</text>
           <text class="oMo-self-stretch font">如您是未满十六周岁的未成年人，建议请您的监护人仔细阅读本政策，并在征得您的监护人同意的前提下使用我们的服务或向我们提供您的信息。</text>
 
-          <text class="oMo-self-start font">9.隐私政策更新</text>
+          <text class="omo-reading-heading oMo-self-start font">9.隐私政策更新</text>
           <text class="oMo-self-stretch font">如发生以下变化，我们会及时对本隐私政策进行相应的修订：</text>
           <text class="oMo-self-stretch font">1.我们的基本情况发生变化，例如：兼并、收购、重组引起的所有者变更。</text>
           <text class="oMo-self-stretch font">2.收集、存储、使用、共享、公开披露个人信息的范围、目的、规则发生重大变化。</text>
@@ -132,7 +121,7 @@
           <text class="oMo-self-stretch font">4.我们的联络方式、投诉的渠道和机制发生重大变化。</text>
           <text class="oMo-self-stretch font">5.其他可能对用户个人信息权益产生重大影响的变化。</text>
 
-          <text class="oMo-self-start font">10.如何联系我们</text>
+          <text class="omo-reading-heading oMo-self-start font">10.如何联系我们</text>
           <text class="oMo-self-stretch font">10.1 您可以通过鸥眸共享车的“客服”功能与我们的客服团队取得联系，反馈您的意见或投诉。</text>
           <text class="oMo-self-stretch font">10.2 如果您对我们的政策或做法有任何问题或疑虑，请通过以下邮箱地址联系我们的个人信息保护负责人，我们将在15天内核实并处理您反馈的问题。</text>
           <text class="oMo-self-stretch font">电子邮箱：</text>
@@ -141,7 +130,7 @@
       </view>
     </view>
     <view
-      class="oMo-flex-col oMo-justify-start oMo-items-center oMo-self-center text-wrapper oMo-mt-20"
+      class="omo-primary oMo-flex-col oMo-justify-start oMo-items-center oMo-self-center text-wrapper oMo-mt-20"
       bind:tap="onClick_1"
     >
       <text class="text_3">我已知悉</text>

@@ -1,0 +1,14 @@
+/* cover-view keeps the dismissible notice above the native map on devices. */
+.payment-success-overlay {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 900;
+  display: flex; align-items: center; justify-content: center;
+  background-color: rgba(24, 22, 22, .38);
+}
+.payment-success-card {
+  width: 572rpx; box-sizing: border-box; padding: 50rpx 40rpx 40rpx;
+  border-radius: 48rpx; background-color: #fff; text-align: center;
+}
+.payment-success-icon { display: block; width: 128rpx; height: 128rpx; margin: 0 auto 30rpx; }
+.payment-success-title { font-size: 44rpx; font-weight: 600; line-height: 60rpx; color: #20232b; }
+.payment-success-description { margin-top: 18rpx; font-size: 28rpx; line-height: 48rpx; color: #73757c; }
+.payment-success-hint { margin-top: 62rpx; font-size: 24rpx; line-height: 40rpx; color: #898a91; }

@@ -1,3 +1,7 @@
+@import "../../styles/passenger-visual.wxss";
+@import "../../styles/passenger-account.wxss";
+@import "../../styles/passenger-navigation.wxss";
+@import "../../styles/passenger-boarding.wxss";
 .page {
   padding: 41.88rpx 0 55.2rpx 17.13rpx;
   background-color: #f4f0eb;

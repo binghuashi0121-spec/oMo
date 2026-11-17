@@ -139,17 +139,19 @@ function createVehicleSimulator(deviceId, snapshot = null) {
 
   function tick(now = Date.now()) {
     const deltaSeconds = lastTickAt === null ? 0 : Math.min(5, Math.max(0, now - lastTickAt) / 1000);
+    if (state.mode === 1 && state.speed !== 0) {
+      const until = lastMoveAt === null ? now : Math.min(now, lastMoveAt + 2000);
+      const seconds = lastTickAt === null ? 0 : Math.min(5, Math.max(0, until - lastTickAt) / 1000);
+      const moved = Math.abs(state.speed) * seconds;
+      state.latitude += state.speed * seconds / 111000;
+      state.longitude += steering * moved / 111000;
+      state.total_metre += moved;
+    }
     lastTickAt = now;
     if (state.mode === 1 && lastMoveAt !== null && now - lastMoveAt > 2000) {
       state.mode = 0;
       state.speed = 0;
       lastMoveAt = null;
-    }
-    if (state.mode === 1 && state.speed !== 0) {
-      const moved = Math.abs(state.speed) * deltaSeconds;
-      state.latitude += state.speed * deltaSeconds / 111000;
-      state.longitude += steering * moved / 111000;
-      state.total_metre += moved;
     }
     if (state.mode === 2 && state.autoStatus === 2 && destination && deltaSeconds > 0) {
       const remaining = distanceMeters(state, destination);

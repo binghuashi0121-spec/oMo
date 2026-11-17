@@ -5,8 +5,12 @@ const { registerTripGatewayRoutes } = require('../tripGateway');
 const { convertGcj02ToWgs84, convertWgs84ToGcj02 } = require('../../omo-mini-program/utils/vehicleControl');
 
 function fixture(sdkStyle = false) {
-  const tables = { vehicles: {}, trips: {}, trip_runtime: {}, trip_settlements: {} };
+  if (sdkStyle) require('../node_modules/@cloudbase/database/dist/commonjs');
+  const collectionTransaction = sdkStyle && typeof require('../node_modules/@cloudbase/database/dist/commonjs/transaction')
+    .Transaction.prototype.collection === 'function';
+  const tables = { scenic_areas: {}, vehicles: {}, trips: {}, trip_runtime: {}, trip_settlements: {}, financial_adjustments: {} };
   let serial = 0;
+  let failCommit = false;
   function update(row, values) {
     for (const [key, value] of Object.entries(values)) {
       if (value?.operator === 'inc') row[key] = (row[key] || 0) + value.value;
@@ -41,9 +45,9 @@ function fixture(sdkStyle = false) {
         async add(values) { const id = `record-${++serial}`; tables[name][id] = { ...structuredClone(values), _id: id }; return { id, _id: id }; }
       };
     },
-    async runTransaction(fn) {
+    async executeTransaction(fn) {
       if (!sdkStyle) return fn(db);
-      if (sdkStyle === 'current') {
+      if (sdkStyle === 'current' || collectionTransaction) {
         const { Db } = require('../node_modules/@cloudbase/database/dist/commonjs');
         const { EJSON } = require('../node_modules/bson');
         const previous = Db.reqClass;
@@ -99,6 +103,23 @@ function fixture(sdkStyle = false) {
       // Actual Node SDK runTransaction returns void, not callback's result.
     }
   };
+  // Serializable, rollback-capable local transport; production conflict retries are SDK-owned.
+  let transactionTail = Promise.resolve();
+  db.runTransaction = async fn => {
+    const prior = transactionTail;
+    let release;
+    transactionTail = new Promise(resolve => { release = resolve; });
+    await prior;
+    const before = structuredClone(tables);
+    try {
+      const value = await db.executeTransaction(fn);
+      if (failCommit) { failCommit = false; throw new Error('injected commit failure'); }
+      return value;
+    } catch (error) {
+      for (const key of Object.keys(tables)) tables[key] = before[key];
+      throw error;
+    } finally { release(); }
+  };
   let middleware;
   const routes = {};
   const app = { use(fn) { middleware = fn; }, get(path, fn) { routes[`GET ${path}`] = fn; }, post(path, fn) { routes[`POST ${path}`] = fn; } };
@@ -111,7 +132,7 @@ function fixture(sdkStyle = false) {
     await middleware(req, res, async () => { const route = routes[`${method} ${path}`]; if (route) await route(req, res); else result = { realRouteReached: true }; });
     return result;
   }
-  return { tables, request };
+  return { tables, request, failNextCommit() { failCommit = true; } };
 }
 
 test('simulation is restricted to the exact staging environment and has a kill switch', () => {
@@ -135,6 +156,10 @@ test(`real handlers (${sdkStyle ? 'actual Node SDK Transaction class' : 'collect
     const unlocked = await request('POST', '/trip/unlock', { ugvID: SIM_ID });
     assert.equal(unlocked.code, 0, JSON.stringify(unlocked));
     const { tripId, runtimeId } = unlocked.data;
+    assert.equal(tables.trips[tripId].scenicAreaId, 'staging-test-site');
+    assert.equal(tables.vehicles[SIM_ID].scenicAreaId, 'staging-test-site');
+    assert.equal(tables.scenic_areas['staging-test-site'].name, '测试场地');
+    assert.deepEqual(tables.scenic_areas['staging-test-site'].routeGeoJson.features, []);
     assert.equal(tables.trips[tripId].simulation, true);
     assert.equal((await request('GET', '/vehicles/available')).data.length, 0, 'busy simulator must not be selectable');
     assert.equal((await request('POST', '/simulation/prepare', { latitude: 28.18, longitude: 112.94 })).code, 'SIMULATION_UNAVAILABLE');
@@ -150,6 +175,10 @@ test(`real handlers (${sdkStyle ? 'actual Node SDK Transaction class' : 'collect
     for (let i = 0; i < 20; i++) { now += 1000; await request('GET', '/vehicleStatus', { ugvID: SIM_ID }); }
     assert.equal(tables.vehicles[SIM_ID].statusInfo.autoStatus, 6);
     assert.equal((await request('POST', '/trip/start', { tripId })).code, 0);
+    const startedAt = tables.trips[tripId].startTime;
+    now += 1000;
+    assert.equal((await request('POST', '/trip/start', { tripId })).code, 0);
+    assert.deepEqual(tables.trips[tripId].startTime, startedAt);
     assert.equal((await command('ugvSetMode', { mode: 1, speedMode: 2 })).code, 0);
     assert.equal((await command('ugvSetMove', { speed: 1, angle: 0 })).code, 0);
     const before = tables.vehicles[SIM_ID].lat;
@@ -159,15 +188,36 @@ test(`real handlers (${sdkStyle ? 'actual Node SDK Transaction class' : 'collect
     assert.equal((await command('ugvSetMove', { speed: 0, angle: 0 })).code, 0);
     assert.equal((await request('POST', '/trip/runtime', { runtimeId, distanceIncrement: 10, parkingAction: 'start' })).code, 0);
     assert.equal((await request('POST', '/trip/runtime', { runtimeId, distanceIncrement: 10 }, 'another_user_123')).code, 1003, 'Node SDK array reads must still enforce runtime ownership');
+    const increment = { runtimeId, distanceIncrement: 3, operationId: 'runtime_retry_001' };
+    assert.equal((await request('POST', '/trip/runtime', increment)).code, 0);
+    assert.equal((await request('POST', '/trip/runtime', increment)).data.duplicate, true);
+    assert.equal(tables.trip_runtime[runtimeId].distanceMetersRaw, 13);
+    assert.equal((await request('POST', '/trip/runtime', { ...increment, distanceIncrement: 4 })).code, 'RUNTIME_CONFLICT');
+    assert.equal((await request('POST', '/trip/runtime', { runtimeId, parkingAction: 'start' })).code, 0);
+    assert.equal(tables.trip_runtime[runtimeId].parkingSessions.length, 1);
+    assert.notEqual((await command('ugvSetMode', { mode: 1, speedMode: 1 })).code, 0);
     now += 6 * 60000;
     assert.equal((await request('POST', '/trip/runtime', { runtimeId, parkingAction: 'end' })).code, 0);
     assert.ok(tables.trip_runtime[runtimeId].parkingSessions[0].endAt, 'parking end must persist when Node SDK returns a document array');
     const ended = await request('POST', '/trip/end', { tripId });
     assert.equal(ended.code, 0, JSON.stringify(ended));
     assert.equal(tables.trips[tripId].status, 'completed');
+    const repeatedEnd = await request('POST', '/trip/end', { tripId });
+    assert.equal(repeatedEnd.code, 0);
+    assert.equal(repeatedEnd.data.settleId, ended.data.settleId);
+    assert.equal(Object.keys(tables.trip_settlements).length, 1);
+    assert.equal((await request('POST', '/trip/runtime', increment)).data.duplicate, true);
+    assert.equal((await request('POST', '/trip/runtime', { runtimeId, distanceIncrement: 10, operationId: 'after_end_01' })).code, 'RUNTIME_CONFLICT');
+    const original = tables.trip_settlements[ended.data.settleId].originalAmountCents;
+    tables.financial_adjustments.credit = { settlementId: ended.data.settleId, amountCents: -100, reason: 'private admin reason' };
+    const detail = (await request('GET', '/trip/detail', { tripId })).data;
+    assert.deepEqual(detail.billing, { originalAmountCents: original, adjustmentAmountCents: -100, effectiveAmountCents: original - 100 });
+    assert.equal(JSON.stringify(detail).includes('private admin reason'), false);
+    tables.financial_adjustments.reversal = { settlementId: ended.data.settleId, amountCents: 100 };
+    assert.equal((await request('GET', '/trips/completed')).data[0].billing.effectiveAmountCents, original);
     assert.equal(tables.vehicles[SIM_ID].activeOrderId, null);
     assert.equal((await request('GET', '/trips/completed')).data.length, 1);
-    assert.equal((await request('GET', '/trip/detail', { tripId })).data.runtime.distanceMetersRaw, 10);
+    assert.equal((await request('GET', '/trip/detail', { tripId })).data.runtime.distanceMetersRaw, 13);
     const second = await request('POST', '/trip/unlock', { ugvID: SIM_ID });
     assert.equal(second.code, 0);
     assert.equal((await request('POST', '/trip/cancel', { tripId: second.data.tripId })).code, 0);
@@ -178,4 +228,42 @@ test(`real handlers (${sdkStyle ? 'actual Node SDK Transaction class' : 'collect
   }
 });
 
+}
+
+for (const sdkStyle of [false, 'current']) {
+  test(`concurrent simulation claims, rollback and competing terminal actions (${sdkStyle})`, async () => {
+    const prior = process.env.TCB_ENV;
+    process.env.TCB_ENV = STAGING_ENV;
+    try {
+      const { request, tables, failNextCommit } = fixture(sdkStyle);
+      failNextCommit();
+      assert.notEqual((await request('POST', '/simulation/prepare', { latitude: 28.18, longitude: 112.94 })).code, 0);
+      assert.equal(Object.keys(tables.vehicles).length, 0);
+      assert.equal((await request('POST', '/simulation/prepare', { latitude: 28.18, longitude: 112.94 })).code, 0);
+      const attempts = await Promise.all([
+        request('POST', '/trip/unlock', { ugvID: SIM_ID }),
+        request('POST', '/trip/unlock', { ugvID: SIM_ID }, 'second_user_123'),
+        request('POST', '/trip/unlock', { ugvID: SIM_ID })
+      ]);
+      assert.equal(attempts.filter(item => item.code === 0).length, 1);
+      assert.equal(Object.keys(tables.trips).length, 1);
+      const trip = Object.values(tables.trips)[0];
+      assert.equal((await request('GET', '/trip/detail', { tripId: trip._id }, 'outsider_123')).code, 1003);
+      await Promise.all([
+        request('POST', '/trip/start', { tripId: trip._id }, trip.openid),
+        request('POST', '/trip/cancel', { tripId: trip._id }, trip.openid)
+      ]);
+      if (tables.trips[trip._id].status === 'active') {
+        const ends = await Promise.all([1, 2].map(() => request('POST', '/trip/end', { tripId: trip._id }, trip.openid)));
+        assert.ok(ends.every(item => item.code === 0));
+        assert.equal(Object.keys(tables.trip_settlements).length, 1);
+      } else {
+        assert.equal(tables.trips[trip._id].status, 'cancelled');
+        assert.equal(Object.keys(tables.trip_settlements).length, 0);
+      }
+      assert.equal(tables.vehicles[SIM_ID].activeOrderId, null);
+    } finally {
+      if (prior === undefined) delete process.env.TCB_ENV; else process.env.TCB_ENV = prior;
+    }
+  });
 }

@@ -1,0 +1,104 @@
+/* Pre-boarding surfaces: preserve every business block and original asset. */
+.page.omo-boarding {
+  width: 100%; min-height: 100vh; height: auto; box-sizing: border-box;
+  padding-left: 24rpx; padding-right: 24rpx;
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
+  overflow-x: hidden; overflow-y: visible;
+}
+.page.omo-boarding .omo-header-shell { background: transparent; border: 0; box-shadow: none; }
+.page.omo-boarding .omo-header-action { width: 96rpx; height: 96rpx; border-radius: 48rpx; background: #fbf0e6; border: 0; box-shadow: none; }
+.omo-boarding .omo-header-action image { width: 46rpx; height: 46rpx; }
+.omo-boarding .omo-primary { min-height: 96rpx; }
+
+/* Vehicle and fee confirmation: long values grow without clipping. */
+.omo-confirm > .group { padding: 0; gap: 24rpx; }
+.omo-confirm .group_2 { padding: 0; }
+.omo-confirm .vehicle-summary-row { flex-wrap: nowrap; gap: 20rpx; align-items: center; }
+.omo-confirm .vehicle-image { width: 280rpx; height: 260rpx; flex: 0 1 280rpx; min-width: 0; margin: 0; }
+.omo-confirm .info-card { flex: 1 1 0; min-width: 0; padding: 20rpx; background: #fff; border: var(--omo-frame-width) solid var(--omo-frame-color); border-radius: 30rpx; box-shadow: 0 8rpx 24rpx rgba(185,85,26,.05); }
+.omo-confirm .info-card .spec-row { margin: 0; padding: 12rpx 0; min-height: 64rpx; gap: 12rpx; align-items: flex-start; }
+.omo-confirm .info-card .spec-label, .omo-confirm .info-card .spec-row:first-child .spec-label { min-width: 0; max-width: none; width: 144rpx; padding: 8rpx 10rpx; font-size: 22rpx; line-height: 1.5; border-radius: 16rpx; background: #fff3e9; color: #ad4300; font-weight: 500; }
+.omo-confirm .info-card .spec-value, .omo-confirm .info-card .spec-row:first-child .spec-value { flex: 1; flex-shrink: 1; min-width: 0; padding-top: 6rpx; color: #20232b; font-size: 28rpx; line-height: 1.5; font-weight: 600; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; word-break: break-all; }
+.omo-confirm .title-wrapper { margin-top: 24rpx; }
+.omo-confirm .model-tag { width: 100%; max-width: none; padding: 20rpx 24rpx; gap: 12rpx 24rpx; border: var(--omo-frame-width) solid var(--omo-frame-color); border-radius: 26rpx; background: #fff; box-shadow: none; }
+.omo-confirm .model-label { margin: 0; color: #ad4300; font-size: 28rpx; letter-spacing: 0; }
+.omo-confirm .model-value { min-width: 0; flex-shrink: 1; overflow-wrap: anywhere; color: #20232b; font-size: 28rpx; line-height: 1.5; }
+.omo-confirm .section_5 { position: relative; margin: 0; padding: 0; width: 100%; border: var(--omo-frame-width) solid var(--omo-frame-color); border-radius: 30rpx; background: #fff; box-shadow: 0 8rpx 24rpx rgba(185,85,26,.05); }
+.omo-confirm .image_5 { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: .12; mix-blend-mode: normal; pointer-events: none; }
+.omo-confirm .section_4 { position: relative; inset: auto; padding: 28rpx; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.omo-confirm .text_8 { font-family: inherit; font-size: 36rpx; line-height: 1.5; color: #20232b; }
+.omo-confirm .font_2, .omo-confirm .font_3 { font-family: inherit; font-size: 28rpx; line-height: 1.85; font-weight: 400; color: #4e5056; }
+.omo-confirm .font_2 { color: #ad4300; font-weight: 600; }
+.omo-confirm .text-wrapper_4 { margin: 28rpx 0 0; width: 100%; }
+.omo-confirm .omo-primary .text_9 { font-family: inherit; font-size: 38rpx; line-height: 1.4; }
+
+/* The existing use notice remains complete, followed by its original action. */
+.page.omo-use-rules .group { padding: 24rpx 0 0; margin: 0; overflow: visible; }
+.omo-use-rules .group_2 { padding: 0; }
+.omo-use-rules .text-wrapper { width: 100%; margin: 24rpx 0 0; }
+
+/* Fee-first confirmation and deposit: natural flow on short screens. */
+.page.omo-confirm, .page.omo-deposit { display: flex; flex-direction: column; }
+.omo-confirm > .group { flex: 1 0 auto; }
+.omo-confirm .vehicle-image { flex-basis: 240rpx; width: 240rpx; height: 246rpx; }
+.omo-confirm .info-card { padding: 14rpx 18rpx; }
+.omo-confirm .info-card .spec-label, .omo-confirm .info-card .spec-row:first-child .spec-label { width: 144rpx; box-sizing: border-box; white-space: nowrap; }
+.omo-confirm .info-card .spec-value, .omo-confirm .info-card .spec-row:first-child .spec-value { font-size: 26rpx; }
+.omo-confirm .section_4 { padding: 24rpx; }
+.omo-confirm .image_5 { opacity: .035; }
+.omo-confirm .fee-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4rpx 12rpx; padding: 16rpx 8rpx; border-bottom: 1rpx solid #ffdfcc; }
+.omo-confirm .fee-name { font-size: 30rpx; font-weight: 600; line-height: 1.5; color: #20232b; }
+.omo-confirm .fee-description { display: flex; flex-direction: column; min-width: 0; flex-shrink: 1; }
+.omo-confirm .fee-note { display: block; font-size: 24rpx; line-height: 1.65; color: #62616a; white-space: normal; }
+.omo-confirm .fee-price { display: flex; align-items: baseline; color: #c64a00; font-size: 28rpx; font-weight: 600; line-height: 1.3; }
+.omo-confirm .fee-number { font-size: 52rpx; font-weight: 700; font-variant-numeric: tabular-nums; }
+.omo-confirm .fee-full-note { width: 100%; }
+.omo-confirm .fee-row-distance { border-bottom: 0; }
+.omo-confirm .fee-prepay { margin-top: 12rpx; padding: 18rpx 24rpx; border-radius: 24rpx; background: #fff0e4; }
+.omo-confirm .fee-prepay-heading { display: flex; align-items: baseline; gap: 20rpx; margin-bottom: 4rpx; }
+.omo-confirm .text-wrapper_4 { margin-top: 28rpx; }
+.omo-deposit > .group { padding: 0; height: auto; }
+.page.omo-deposit .omo-header-wordmark .omo-header-logo { width: 310rpx; height: 219rpx; }
+.omo-deposit .group > .text { margin: 20rpx 4rpx 0; color: #20232b; font-size: 38rpx; line-height: 1.5; }
+.omo-deposit .deposit-content { display: flex; flex-direction: column; flex: 1 0 auto; margin-top: 24rpx; }
+.omo-deposit .deposit-summary { padding: 12rpx 12rpx 24rpx; display: flex; flex-direction: column; align-items: center; }
+.omo-deposit .deposit-amount { width: 100%; box-sizing: border-box; padding: 16rpx 12rpx; background: #fff0e4; border-radius: 24rpx; text-align: center; }
+.omo-deposit .deposit-label { display: block; font-size: 30rpx; line-height: 1.5; font-weight: 600; }
+.omo-deposit .deposit-value { display: block; color: #c64a00; font-size: 76rpx; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.omo-deposit .deposit-vehicle { display: block; width: 340rpx; height: 300rpx; margin: 8rpx auto 0; }
+.omo-deposit .deposit-caption { font-size: 32rpx; line-height: 1.5; font-weight: 600; }
+.omo-deposit .deposit-terms { margin-top: 24rpx; padding: 12rpx 28rpx; }
+.omo-deposit .deposit-terms text { display: block; padding: 10rpx 0; font-size: 26rpx; line-height: 1.6; color: #4e5056; }
+.omo-deposit .deposit-terms text + text { border-top: 1rpx solid #f3e6dc; }
+.omo-deposit .deposit-message { display: block; padding: 20rpx 8rpx 0; color: #ad4300; font-size: 26rpx; line-height: 1.65; overflow-wrap: anywhere; }
+.omo-deposit .deposit-actions { margin-top: auto; padding-top: 28rpx; }
+.omo-deposit .text-wrapper { margin-top: 0; }
+.omo-deposit .text-wrapper_2 { margin-top: 18rpx; }
+
+/* Waiting: map remains live, and all conditional states/actions remain intact. */
+.page.omo-wait { opacity: 1; }
+.omo-wait .section .text { font-family: inherit; color: #20232b; font-size: 38rpx; line-height: 1.5; }
+.omo-wait .section_2 { width: 48rpx; height: 5rpx; margin-top: 8rpx; border: 0; background: #ff6a00; box-shadow: none; }
+.omo-wait .map-area { margin-top: 24rpx; padding: 0; background: transparent; }
+.omo-wait .map-frame { width: 100%; height: 100%; border: 12rpx solid #ffcba8; border-radius: 36rpx; }
+.omo-wait .map-inner { border-radius: 24rpx; overflow: hidden; }
+.omo-wait .bottom-panel { margin-top: 24rpx; padding: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.omo-wait .content-card { padding: 28rpx; margin-bottom: 24rpx; background: #fff; border: var(--omo-frame-width) solid var(--omo-frame-color); border-radius: 30rpx; box-shadow: 0 8rpx 24rpx rgba(185,85,26,.05); }
+.omo-wait .status-text { display: block; font-size: 30rpx; line-height: 1.5; color: #20232b; }
+.omo-wait .info-grid { gap: 16rpx; }
+.omo-wait .info-column { min-width: 0; flex-shrink: 1; }
+.omo-wait .info-label { color: #68676b; line-height: 1.5; }
+.omo-wait .info-value { color: #20232b; font-size: 30rpx; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
+.omo-wait .info-value.highlight { color: #ad4300; font-size: 36rpx; }
+.omo-wait .pickup-row { gap: 16rpx; border-color: #f4e8df; align-items: flex-start; }
+.omo-wait .pickup-label { margin: 0; color: #68676b; line-height: 1.5; }
+.omo-wait .pickup-name { flex: 1; flex-shrink: 1; min-width: 0; max-width: none; white-space: normal; overflow-wrap: anywhere; color: #20232b; line-height: 1.5; }
+.omo-wait .tips-main { color: #20232b; font-size: 28rpx; line-height: 1.65; white-space: normal; text-align: left; }
+.omo-wait .tips-emphasis { color: #68676b; font-size: 24rpx; line-height: 1.65; font-weight: 400; white-space: normal; text-align: left; }
+.omo-wait .boarding-title { color: #ad4300; font-size: 32rpx; line-height: 1.5; }
+.omo-wait .boarding-desc { color: #4e5056; font-size: 26rpx; line-height: 1.75; }
+.omo-wait .btn-confirm, .omo-wait .btn-cancel, .omo-wait .btn-emergency-stop { height: auto; min-height: 96rpx; padding: 22rpx 24rpx; font-size: 30rpx; line-height: 1.5; border-radius: 28rpx; white-space: normal; }
+.omo-wait .btn-confirm { color: #20232b; background: var(--omo-action); }
+.omo-wait .btn-cancel { color: #ad4300; background: #fff; }
+.omo-wait button::after { border: 0; }
+.omo-wait button[disabled] { opacity: .6; }

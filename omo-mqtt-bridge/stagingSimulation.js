@@ -4,6 +4,7 @@ const { validateProtocolCommand } = require('./commandPolicy');
 const { createVehicleSimulator } = require('./vehicleSimulatorCore');
 
 const SIM_ID = 'OMO_SIM_0001';
+const TEST_SITE_ID = 'staging-test-site';
 const STAGING_ENV = 'omo-platform-staging-d5a30d0fd8f';
 function simulationEnabled(env = process.env) {
   return env.TCB_ENV === STAGING_ENV && env.STAGING_SIMULATION_ENABLED !== 'false';
@@ -67,12 +68,33 @@ function registerStagingSimulation(app, { db, toWgs84, toGcj02, env = process.en
           if (!vehicle?.activeOrderId) throw Object.assign(new Error('模拟车辆没有活动订单'), { httpStatus: 403 });
           const trip = single(await tx.collection('trips').doc(vehicle.activeOrderId).get());
           if (!trip || trip.openid !== identity.openid || !['active', 'waiting_pickup'].includes(trip.status)) throw Object.assign(new Error('车辆不属于当前用户活动订单'), { httpStatus: 403 });
+          if (commandRequest && (req.body.messageType === 'ugvSetMove' || (req.body.messageType === 'ugvSetMode' && Number(req.body.command.mode) === 1))) {
+            const runtime = trip.runtimeId ? single(await tx.collection('trip_runtime').doc(trip.runtimeId).get()) : null;
+            if (trip.status !== 'active' || runtime?.isTempParking) throw Object.assign(new Error('请先上车并结束临时停车'), { httpStatus: 409 });
+          }
         }
         const now = Date.now();
+        if (prepare) {
+          const siteReference = tx.collection('scenic_areas').doc(TEST_SITE_ID);
+          let site;
+          try { site = single(await siteReference.get()); }
+          catch (error) { if (!/document not exist|not found/i.test(error.message || error.errMsg || '')) throw error; }
+          const saved = {
+            ...site, name: '测试场地', shortName: '测试场地', status: 'active', isDemo: true,
+            centerGcj02: { latitude: req.body.latitude, longitude: req.body.longitude }, zoom: site?.zoom || 18,
+            routeGeoJson: site?.routeGeoJson || { type: 'FeatureCollection', features: [] },
+            createdAt: site?.createdAt || now, updatedAt: now
+          };
+          delete saved._id;
+          await siteReference.set(saved);
+        }
         const simulator = createVehicleSimulator(SIM_ID, prepare ? {
           state: { latitude: preparedPoint.latitude, longitude: preparedPoint.longitude }, lastTickAt: now
         } : vehicle.simulationRuntime);
         simulator.tick(now);
+        if (['/trip/end', '/trip/cancel'].includes(path) || (path === '/trip/runtime' && req.body?.parkingAction === 'start')) {
+          simulator.receive({ header: { messageType: 'ugvSetMode', messageNo: `stop-${now}` }, payload: { ugvID: SIM_ID, mode: 3, speedMode: 1 } }, now);
+        }
         let response = null;
         let messageNo = null;
         if (commandRequest) {
@@ -91,7 +113,7 @@ function registerStagingSimulation(app, { db, toWgs84, toGcj02, env = process.en
         const statusInfo = { ...packet.payload, latitude: display.latitude, longitude: display.longitude, timestamp: now, coordSystem: 'gcj02', telemetrySpeedUnit: 'mps' };
         const updated = {
           simulation: true, simulationPickup: { gcj02: pickupGcj02, wgs84: pickupWgs84 }, simulationRuntime: simulator.snapshot(), ugvID: SIM_ID,
-          model: 'oMo 模拟车辆', scenicAreaId: vehicle?.scenicAreaId || 'tianmashan',
+          model: 'oMo 模拟车辆', scenicAreaId: prepare ? TEST_SITE_ID : (vehicle?.scenicAreaId || TEST_SITE_ID),
           battery: packet.payload.electiricQuantity, batteryPercent: packet.payload.electiricQuantity,
           lat: display.latitude, lng: display.longitude, latitude: display.latitude, longitude: display.longitude,
           positionGcj02: { latitude: display.latitude, longitude: display.longitude },
@@ -122,4 +144,4 @@ function registerStagingSimulation(app, { db, toWgs84, toGcj02, env = process.en
   });
 }
 
-module.exports = { SIM_ID, STAGING_ENV, simulationEnabled, registerStagingSimulation };
+module.exports = { SIM_ID, TEST_SITE_ID, STAGING_ENV, simulationEnabled, registerStagingSimulation };

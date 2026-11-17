@@ -22,6 +22,7 @@ for (const pageName of ['dengdaiquche', 'jinhangzhong', 'shouye2']) {
     page.stopMoveHeartbeat = () => {};
     page.syncVehicleModeState = () => {};
     page.ensureAutoDrivingStarted = () => {};
+    page._runtimeReady = true;
     page._vehiclePollingActive = true;
     const fetch = pageName === 'jinhangzhong' ? 'updateLocation' : 'fetchRealtimeVehicleStatus';
     page[fetch]();

@@ -1,3 +1,4 @@
+const { withNavigationLayout } = require('../../utils/navigationLayout');
 const {
   ROUTE_NETWORK_POINTS,
   ROUTE_NETWORK_POLYLINE_GCJ02
@@ -155,7 +156,7 @@ function buildMarker(id, location, title, bgColor, options = {}) {
   return marker;
 }
 
-Page({
+Page(withNavigationLayout({
   data: {
     currentAddress: '正在获取当前位置...',
     referenceAddress: '等待设置推荐参考点',
@@ -454,4 +455,4 @@ Page({
       previewPolyline
     });
   }
-});
+}));

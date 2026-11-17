@@ -1,0 +1,4 @@
+{
+  "envId": "omo-platform-staging-d5a30d0fd8f",
+  "cloudrun": { "name": "payment-acceptance-staging" }
+}

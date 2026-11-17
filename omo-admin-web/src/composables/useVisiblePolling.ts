@@ -14,11 +14,13 @@ export function useVisiblePolling(callback: () => void | Promise<void>, interval
   onMounted(() => {
     timer = window.setInterval(tick, intervalMs);
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleVisibilityChange);
   });
 
   onScopeDispose(() => {
     if (timer) window.clearInterval(timer);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
+    window.removeEventListener('focus', handleVisibilityChange);
   });
 
   return { tick };

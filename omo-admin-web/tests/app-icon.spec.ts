@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import AppIcon from '../src/components/AppIcon.vue';
-import { allIconNames, iconPaths, vehicleMarkerColors, vehicleMarkerSvgDataUri } from '../src/icons/registry';
+import { allIconNames, iconPaths } from '../src/icons/registry';
 
 describe('AppIcon', () => {
   it('renders every registered icon as a currentColor inline SVG', () => {
@@ -23,13 +23,4 @@ describe('AppIcon', () => {
     expect(wrapper.findAll('path')).toHaveLength(iconPaths.info.length);
   });
 
-  it('builds self-contained semantic SVG marker data URIs', () => {
-    for (const status of Object.keys(vehicleMarkerColors) as Array<keyof typeof vehicleMarkerColors>) {
-      const uri = vehicleMarkerSvgDataUri(status);
-      expect(uri).toMatch(/^data:image\/svg\+xml;charset=UTF-8,/);
-      expect(decodeURIComponent(uri)).toContain(vehicleMarkerColors[status]);
-      expect(decodeURIComponent(uri)).toContain('<path');
-    }
-    expect(decodeURIComponent(vehicleMarkerSvgDataUri('available', true))).toContain('#ef5b24');
-  });
 });

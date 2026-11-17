@@ -1,4 +1,5 @@
-﻿const { isSimulationVehicle } = require('../../utils/simulationContext');
+﻿const { withNavigationLayout } = require('../../utils/navigationLayout');
+const { isSimulationVehicle } = require('../../utils/simulationContext');
 const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
 
 const VEHICLE_REPORT_STALE_MS = 60 * 1000;
@@ -155,7 +156,7 @@ function isVehicleRenderable(vehicle) {
   );
 }
 
-Page({
+Page(withNavigationLayout({
   data: {
     leaving: false,
     mapLatitude: 39.909187,
@@ -391,4 +392,4 @@ Page({
       pickupCoordinateText: DEFAULT_PICKUP_COORDINATE_TEXT
     });
   }
-});
+}));

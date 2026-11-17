@@ -153,9 +153,12 @@ for (const fixture of cases) {
 test('leaving parking recalculates fees at the exact boundary before the next timer tick', async () => {
   const page = await pageEstimate({ duration: 20 * MINUTE, runtime: { isTempParking: true, parkingSessions: [{ startAt: NOW - 5 * MINUTE - 1, endAt: null }] } });
   page.data.currentParkingSessionFee = 0; // The display timer has not ticked yet.
-  page.resumeManualDrivingMode = () => {};
-  page.reportParkingAction = () => {};
-  page.onTempParkingChange({ detail: { value: false } });
+  page.syncTripData = async () => {};
+  page.fetchTripRuntimeId = async () => {
+    const parking = require('../utils/tripPricing').parkingCharges({ parkingSessions: [{ startAt: NOW - 5 * MINUTE - 1, endAt: NOW }] }, NOW);
+    page.setData({ isTempParking: false, accumulatedParkingFee: parking.completedAmount, currentParkingSessionFee: 0 });
+  };
+  await page.onTempParkingChange({ detail: { value: false } });
   page.calculateTotalFee();
   assert.equal(page.data.accumulatedParkingFee, 8);
   assert.equal(page.data.totalFee, '28.00');

@@ -30,6 +30,24 @@
             "createdAt": -1
           },
           "unique": false
+        },
+        {
+          "name": "acceptance_owner_latest",
+          "keys": {
+            "openid": 1,
+            "kind": 1,
+            "createdAt": -1
+          },
+          "unique": false
+        },
+        {
+          "name": "acceptance_status_retry",
+          "keys": {
+            "kind": 1,
+            "status": 1,
+            "nextAttemptAt": 1
+          },
+          "unique": false
         }
       ]
     },
@@ -59,6 +77,15 @@
           "name": "payment_refunds",
           "keys": {
             "paymentId": 1
+          },
+          "unique": false
+        },
+        {
+          "name": "acceptance_status_retry",
+          "keys": {
+            "kind": 1,
+            "status": 1,
+            "nextAttemptAt": 1
           },
           "unique": false
         }
@@ -104,6 +131,14 @@
           "unique": true
         }
       ]
+    },
+    {
+      "name": "payment_acceptance_campaigns",
+      "clientPermissions": {
+        "read": false,
+        "write": false
+      },
+      "indexes": []
     }
   ],
   "existingCollections": [

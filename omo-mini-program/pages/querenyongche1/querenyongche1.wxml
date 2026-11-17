@@ -1,22 +1,22 @@
-<view class="oMo-flex-col page">
+<view class="omo-boarding omo-confirm omo-visual omo-navigation-page oMo-flex-col page" style="padding-top: {{omoNavigationTop}}px;">
   <view class="oMo-flex-col group">
-    <view class="oMo-flex-col section">
-      <view class="oMo-flex-row oMo-justify-between oMo-self-stretch">
-        <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper" bind:tap="onClick" hover-class="tap-press">
+    <view class="omo-header-shell oMo-flex-col section">
+<view class="omo-header-row">
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper" bind:tap="onClick" hover-class="tap-press">
           <Back></Back>
         </view>
-        <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2" bind:tap="onClick_1" hover-class="tap-press">
+<view class="omo-header-wordmark"><image
+        class="omo-header-logo oMo-self-center image_2"
+        src="../../pictures/mingxi/oMo_logo.png"
+       mode="aspectFit" /></view>
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2" bind:tap="onClick_1" hover-class="tap-press">
           <image
             class="image"
             src="../../pictures/jiaochejiemian/help_center.png"
-          />
+           mode="aspectFit" />
         </view>
-      </view>
-      <image
-        class="oMo-self-center image_2"
-        src="../../pictures/mingxi/oMo_logo.png"
-      />
-    </view>
+</view>
+</view>
 
     <view class="oMo-flex-col oMo-relative group_2">
       <view class="oMo-flex-row oMo-justify-start oMo-items-center vehicle-summary-row">
@@ -56,22 +56,28 @@
       />
       <view class="oMo-flex-col section_4 pos_4">
         <text class="oMo-self-start text_8">计费规则</text>
-        <view class="oMo-self-stretch mt-13">
-          <text class="font_3">时间费用：</text>
-          <text class="font_2">0.5</text>
-          <text class="font_3">元/min，里程费用：起步价：</text>
-          <text class="font_2">10</text>
-          <text class="font_3">元（含1.5km），超出1.5km部分，按照</text>
-          <text class="font_2">5</text>
-          <text class="font_3">元/km计算（不满1km，按1km计算），需预付</text>
-          <text class="font_2">200</text>
-          <text class="font_3">元，还车后退还剩余预付款</text>
+        <view class="fee-row">
+          <text class="fee-name">时间费用</text>
+          <view class="fee-price"><text class="fee-number">0.5</text><text>元/min</text></view>
+        </view>
+        <view class="fee-row">
+          <view class="fee-description"><text class="fee-name">起步价</text><text class="fee-note">含1.5km</text></view>
+          <view class="fee-price"><text class="fee-number">10</text><text>元</text></view>
+        </view>
+        <view class="fee-row fee-row-distance">
+          <text class="fee-name">超出部分</text>
+          <view class="fee-price"><text class="fee-number">5</text><text>元/km</text></view>
+          <text class="fee-note fee-full-note">超出1.5km部分，不满1km按1km计算</text>
+        </view>
+        <view class="fee-prepay">
+          <view class="fee-prepay-heading"><text class="fee-name">需预付</text><view class="fee-price"><text class="fee-number">200</text><text>元</text></view></view>
+          <text class="fee-note">还车后退还剩余预付款</text>
         </view>
       </view>
     </view>
   </view>
 
-  <view class="oMo-flex-col oMo-justify-start oMo-items-center text-wrapper_4" bind:tap="onClick_2">
+  <view class="oMo-flex-col oMo-justify-start oMo-items-center text-wrapper_4 omo-primary" bind:tap="onClick_2">
     <text class="text_9">确认用车</text>
   </view>
 </view>

@@ -2,6 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { mockApi } from '../src/api/mock';
 
 describe('admin web mock contract', () => {
+  it('places the demo fleet on the calibrated road with readable geographic separation', async () => {
+    const areas = await mockApi.scenicAreas();
+    const area = areas.find(item => item.id === 'tianmashan')!;
+    const feature = area.routeGeoJson.features.find(item => item.geometry.type === 'LineString')!;
+    const road = (feature.geometry as { coordinates: number[][] }).coordinates;
+    const fleet = await mockApi.mapVehicles(area.id);
+    const metres = (a: number[], b: number[]) => {
+      const radians = Math.PI / 180;
+      const dLat = (b[1]! - a[1]!) * radians, dLon = (b[0]! - a[0]!) * radians;
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1]! * radians) * Math.cos(b[1]! * radians) * Math.sin(dLon / 2) ** 2;
+      return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+    };
+    const positions = fleet.map(item => [item.positionGcj02.longitude, item.positionGcj02.latitude]);
+    positions.forEach(position => expect(road).toContainEqual(position));
+    positions.forEach((position, i) => positions.slice(i + 1).forEach(other => expect(metres(position, other)).toBeGreaterThan(55)));
+    road.slice(1).forEach((point, i) => expect(metres(road[i]!, point)).toBeLessThan(40));
+  });
+
   it('aggregates overview data in one read-only request', async () => {
     const result = await mockApi.overview('tianmashan');
     expect(result).toMatchObject({ scenicAreaId: 'tianmashan', vehicles: { total: 4, available: 1, active: 1, charging: 1, offline: 1, fault: 0 }, orders: { waitingPickup: 0, active: 1 } });

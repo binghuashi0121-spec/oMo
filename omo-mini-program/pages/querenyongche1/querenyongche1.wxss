@@ -1,3 +1,6 @@
+@import "../../styles/passenger-visual.wxss";
+@import "../../styles/passenger-navigation.wxss";
+@import "../../styles/passenger-boarding.wxss";
 .ml-27 {
   margin-left: 51.53rpx;
 }
@@ -735,3 +738,7 @@
     font-size: 34rpx;
   }
 }
+
+/* Center existing header artwork and controls without changing their actions. */
+
+.omo-navigation-page > .group { padding-top: 0; }

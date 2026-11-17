@@ -1,15 +1,15 @@
-<view class="oMo-flex-col page">
-  <view class="oMo-flex-col section">
-    <view class="oMo-flex-row oMo-justify-between oMo-self-stretch">
-      <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper" bind:tap="onClick" hover-class="tap-press">
-        <image class="image" src="../../pictures/mingxi/back.png" />
+<view class="omo-visual omo-account omo-detail omo-navigation-page oMo-flex-col page" style="padding-top: {{omoNavigationTop}}px;">
+  <view class="omo-header-shell oMo-flex-col section">
+<view class="omo-header-row">
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper" bind:tap="onClick" hover-class="tap-press">
+        <image class="image" src="../../pictures/mingxi/back.png"  mode="aspectFit" />
       </view>
-      <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2" bind:tap="onClick_1" hover-class="tap-press">
-        <image class="image" src="../../pictures/mingxi/help_center.png" />
+<view class="omo-header-wordmark"><image class="omo-header-logo oMo-self-center image_2" src="../../pictures/mingxi/oMo_logo.png"  mode="aspectFit" /></view>
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2" bind:tap="onClick_1" hover-class="tap-press">
+        <image class="image" src="../../pictures/mingxi/help_center.png"  mode="aspectFit" />
       </view>
-    </view>
-    <image class="oMo-self-center image_2" src="../../pictures/mingxi/oMo_logo.png" />
-  </view>
+</view>
+</view>
 
   <view class="oMo-flex-col group" wx:if="{{trip}}">
     <view class="oMo-flex-col oMo-self-stretch group_2">
@@ -33,17 +33,30 @@
       <view class="oMo-flex-col section_3 mt-25">
         <view class="oMo-flex-row oMo-items-center group_5">
           <text class="font text_4">订单明细</text>
-          <image class="image_4" src="../../pictures/mingxi/dingdan.png" />
+          <image class="image_4" src="../../pictures/mingxi/dingdan.png" mode="aspectFit" />
+          <text class="detail-status">{{trip.orderStatusText}}</text>
+        </view>
+        <view class="detail-amount">
+          <text class="detail-amount-label">实际应收</text>
+          <text class="detail-amount-value">{{trip.effectiveCostText}}</text>
+        </view>
+        <view class="detail-fees">
+          <view class="detail-fee"><text>费用</text><text class="detail-fee-value">{{trip.originalCostText}}</text></view>
+          <view class="detail-fee"><text>优惠调整</text><text class="detail-fee-value">{{trip.adjustmentText}}</text></view>
+        </view>
+        <view class="detail-duration">
+          <image src="../../pictures/mingxi/time_clock.png" mode="aspectFit" />
+          <text>订单时长</text><text class="detail-duration-value">{{trip.formattedDuration}}</text>
         </view>
         <view class="oMo-flex-col group_6 oMo-mt-10">
           <view class="oMo-flex-row oMo-justify-between">
             <text class="font_4">预付金额</text>
             <text class="font_5">{{trip.depositText}}</text>
           </view>
-          <view class="oMo-flex-row oMo-justify-between">
-            <text class="font_4">预估费用</text>
-            <text class="font_5">{{trip.estimatedCostText}}</text>
-          </view>
+          
+          
+          
+          <view wx:if="{{refreshError}}" style="font-size:24rpx;color:#ad502d;">{{refreshError}}</view>
           <view class="oMo-flex-row oMo-justify-between">
             <text class="font_4">{{trip.paymentLabel}}</text>
             <text class="font_5">{{trip.paidCostText}}</text>
@@ -54,16 +67,13 @@
           </view>
           <view class="oMo-flex-row oMo-justify-between">
             <text class="font_4 text_1">订单编号</text>
-            <text class="font_5 text_16">{{trip._id}}</text>
+            <text class="font_5 text_16">{{trip.displayOrderNo}}</text>
           </view>
           <view class="oMo-flex-row oMo-justify-between">
             <text class="font_4">订单类型</text>
             <text class="font_5">OMO共享车</text>
           </view>
-          <view class="oMo-flex-row oMo-justify-between">
-            <text class="font_4">订单状态</text>
-            <text class="font_5 text_5">{{trip.orderStatusText}}</text>
-          </view>
+          
         </view>
       </view>
     </view>
@@ -73,22 +83,12 @@
         <image class="oMo-self-center image" src="../../pictures/mingxi/time_clock.png" />
         <text class="oMo-self-start font text_6 oMo-ml-32">时间明细</text>
       </view>
-      <view class="oMo-flex-row oMo-justify-between group_8 oMo-mt-20">
-        <view class="oMo-flex-col oMo-items-start">
-          <text class="font_4">支付时间</text>
-          <text class="font_4">开始时间</text>
-          <text class="font_4">结束时间</text>
-          <text class="font_4">退款时间</text>
-          <text class="font_4">骑行时长</text>
-        </view>
-        <view class="oMo-flex-col oMo-items-end">
-          <text class="font_4">{{trip.formattedPaymentTime}}</text>
-          <text class="font_4">{{trip.formattedStartTime}}</text>
-          <text class="font_4">{{trip.formattedEndTime}}</text>
-          <text class="font_4">{{trip.refundTimeText}}</text>
-          <text class="font_4">{{trip.formattedDuration}}</text>
-        </view>
-      </view>
+      <view class="group_8 oMo-mt-20 detail-timeline">
+  <view class="omo-time-row"><text class="font_4">支付时间</text><text class="font_4">{{trip.formattedPaymentTime}}</text></view>
+  <view class="omo-time-row"><text class="font_4">开始时间</text><text class="font_4">{{trip.formattedStartTime}}</text></view>
+  <view class="omo-time-row"><text class="font_4">结束时间</text><text class="font_4">{{trip.formattedEndTime}}</text></view>
+  <view class="omo-time-row"><text class="font_4">退款时间</text><text class="font_4">{{trip.refundTimeText}}</text></view>
+</view>
     </view>
   </view>
 

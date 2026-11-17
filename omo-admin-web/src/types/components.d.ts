@@ -12,6 +12,9 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AppIcon: typeof import('./../components/AppIcon.vue')['default']
+    CategoryBreakdown: typeof import('./../components/CategoryBreakdown.vue')['default']
+    DataCategorySelect: typeof import('./../components/DataCategorySelect.vue')['default']
+    DataCategoryTag: typeof import('./../components/DataCategoryTag.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElButton: typeof import('element-plus/es')['ElButton']
     ElButtonGroup: typeof import('element-plus/es')['ElButtonGroup']
@@ -42,6 +45,7 @@ declare module 'vue' {
     HealthBadge: typeof import('./../components/HealthBadge.vue')['default']
     MetricCard: typeof import('./../components/MetricCard.vue')['default']
     PageDataState: typeof import('./../components/PageDataState.vue')['default']
+    ParkingBadge: typeof import('./../components/ParkingBadge.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SystemStatusBar: typeof import('./../components/SystemStatusBar.vue')['default']

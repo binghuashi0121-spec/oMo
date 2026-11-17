@@ -1,3 +1,4 @@
+const { withNavigationLayout } = require('../../utils/navigationLayout');
 const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
 const {
   shibinghuaSafeEventDetail,
@@ -19,7 +20,7 @@ function buildConfirmVehicleUrl(ugvID) {
   return `/pages/querenyongche1/querenyongche1?ugvID=${encodeURIComponent(ugvID)}`;
 }
 
-Page({
+Page(withNavigationLayout({
   data: { vehicleId: '', focusManual: false, ready: false, fromScan: false },
 
   onShareAppMessage() {
@@ -142,7 +143,7 @@ Page({
   onManualTap() {
     this.setData({ focusManual: true });
   }
-});
+}));
 
 
 

@@ -7,6 +7,8 @@ import router from './router';
 import { useAuthStore } from './stores/auth';
 import './styles/main.css';
 import './styles/optimizations.css';
+import './styles/map-redesign.css';
+import './styles/workspace-redesign.css';
 
 const pinia = createPinia();
 window.addEventListener('omo-admin-session-expired', () => {

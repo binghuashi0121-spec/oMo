@@ -1,3 +1,4 @@
+const { withNavigationLayout } = require('../../utils/navigationLayout');
 const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
 const { refundDisplay } = require('../../utils/refundDisplay');
 const {
@@ -7,7 +8,7 @@ const {
   shibinghuaSafeString
 } = require('../../utils/shibinghuaDefensive');
 
-Page({
+Page(withNavigationLayout({
   data: {
     routeSnapshotUrl: '',
     mapLatitude: 39.909187,
@@ -103,4 +104,4 @@ Page({
 
     wx.reLaunch({ url: '/pages/wode/wode' });
   }
-});
+}));

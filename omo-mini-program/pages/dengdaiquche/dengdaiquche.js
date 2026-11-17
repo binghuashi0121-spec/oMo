@@ -1,3 +1,5 @@
+const { paymentSuccessNotice } = require('../../utils/paymentSuccessNotice');
+const { withNavigationLayout } = require('../../utils/navigationLayout');
 const { isSimulationVehicle, simulationPickup } = require('../../utils/simulationContext');
 const { parsePosition } = require('../../utils/vehiclePosition');
 const VEHICLE_POLL_INTERVAL_MS = 1000;
@@ -80,8 +82,9 @@ function buildTripPageUrl(trip) {
     : `/pages/dengdaiquche/dengdaiquche?tripId=${trip.tripId}&ugvID=${ugvID}`;
 }
 
-Page({
+Page(withNavigationLayout({
   data: {
+    showPaymentSuccess: false,
     loaded: false,
     tripId: '',
     trackedUgvID: '',
@@ -175,6 +178,15 @@ Page({
     }
   },
 
+  showConfirmedPaymentNotice() {
+    if (paymentSuccessNotice.take(this.data.tripId, this.data.trackedUgvID, 'waiting_pickup', wx)) {
+      this.setData({ showPaymentSuccess: true });
+    }
+  },
+
+  dismissPaymentSuccess() { this.setData({ showPaymentSuccess: false }); },
+  blockPaymentSuccessTouch() {},
+
   onShareAppMessage() {
     return {};
   },
@@ -199,6 +211,7 @@ Page({
   bootstrapWaitingPage() {
     if (this._pageBootstrapped) return;
     this._pageBootstrapped = true;
+    this.showConfirmedPaymentNotice();
 
     this.restorePickupLocation();
     this.restoreUserLocation();
@@ -1197,7 +1210,7 @@ Page({
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return 6371000 * c;
   }
-});
+}));
 
 
 

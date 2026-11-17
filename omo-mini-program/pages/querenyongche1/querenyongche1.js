@@ -1,3 +1,4 @@
+const { withNavigationLayout } = require('../../utils/navigationLayout');
 const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
 const DEFAULT_CAPACITY_TEXT = '2人';
 const DEFAULT_FULL_RANGE_KM = 30;
@@ -56,7 +57,7 @@ function getVehicleAvailabilityStatus(businessStatus, runtimeStatus) {
   return 'available';
 }
 
-Page({
+Page(withNavigationLayout({
   data: {
     vehicleId: '',
     vehicleDocId: '',
@@ -211,6 +212,6 @@ Page({
       url: `/pages/shiyongxuzhi_1/shiyongxuzhi_1?ugvID=${encodeURIComponent(this.data.ugvID)}`
     });
   }
-});
+}));
 
 

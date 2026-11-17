@@ -1,20 +1,18 @@
-<view class="oMo-flex-col page {{leaving ? 'page-leave-right' : ''}}">
+<view class="omo-navigation-page omo-visual oMo-flex-col page {{leaving ? 'page-leave-right' : ''}}" style="padding-top: {{omoNavigationTop}}px;">
   <view class="oMo-flex-col group">
-    <view class="oMo-flex-row oMo-justify-between">
-      <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper" bind:tap="onClick" hover-class="tap-press">
+    <view class="omo-header-shell"><view class="omo-header-row">
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper" bind:tap="onClick" hover-class="tap-press">
         <image
           class="image"
-          src="../../pictures/jiaochejiemian/back.png"
-        />
+          src="../../pictures/jiaochejiemian/back.png"  mode="aspectFit" />
       </view>
-      <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2" bind:tap="onClick_1" hover-class="tap-press">
+<view class="omo-header-wordmark"><image class="omo-header-logo top-logo" src="./oMo_logo.png"  mode="aspectFit" /></view>
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2" bind:tap="onClick_1" hover-class="tap-press">
         <image
           class="image"
-          src="../../pictures/jiaochejiemian/help_center.png"
-        />
+          src="../../pictures/jiaochejiemian/help_center.png"  mode="aspectFit" />
       </view>
-    </view>
-    <image class="top-logo" src="./oMo_logo.png" mode="widthFix" />
+</view></view>
     <view class="oMo-flex-col oMo-mt-2">
       <view class="oMo-flex-col map-section">
         <view class="map-frame">
@@ -30,7 +28,7 @@
               bindtap="onMapTap"
               show-location="true"
             ></map>
-            <view wx:if="{{selectedCar}}" class="car-status-panel">
+            <view wx:if="{{selectedCar}}" class="car-status-panel omo-panel">
               <view class="car-status-row">
                 <text class="car-status-label">车型</text>
                 <text class="car-status-value">{{selectedCar.model}}</text>
@@ -47,13 +45,13 @@
           </view>
         </view>
       </view>
-      <view class="oMo-flex-row section_2 mt-15" bind:tap="onLocationTap">
+      <view class="oMo-flex-row section_2 mt-15 omo-panel" bind:tap="onLocationTap">
         <view class="oMo-self-start section_3"></view>
         <text class="oMo-self-center text_2 pickup-text oMo-ml-28">{{pickupDisplayText}}</text>
       </view>
     </view>
   </view>
-  <view class="oMo-flex-col oMo-justify-start oMo-items-center text-wrapper_2" bind:tap="onClick_2">
+  <view class="oMo-flex-col oMo-justify-start oMo-items-center text-wrapper_2 omo-primary" bind:tap="onClick_2" hover-class="omo-pressed">
     <text class="text_3">确认叫车</text>
   </view>
 </view>

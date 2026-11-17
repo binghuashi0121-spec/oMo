@@ -1,25 +1,20 @@
-<view class="oMo-flex-col page">
-  <view class="oMo-flex-col oMo-justify-start oMo-items-center oMo-relative section">
-  <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper pos" bind:tap="onClick" hover-class="tap-press">
+<view class="omo-visual omo-account omo-help omo-navigation-page oMo-flex-col page" style="padding-top: {{omoNavigationTop}}px;">
+  <view class="omo-header-shell"><view class="omo-header-row"><view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper pos" bind:tap="onClick" hover-class="tap-press">
       <image
         class="image"
         src="../../pictures/bangzhu/back.png"
-      />
-    </view>
-    <image
-      class="oMo-relative image_2"
+       mode="aspectFit" />
+    </view><view class="omo-header-wordmark"><image
+      class="omo-header-logo oMo-relative image_2"
       src="../../pictures/bangzhu/oMo_logo.png"
-    />
-  </view>
+     mode="aspectFit" /></view><view></view></view></view>
+  <text class="omo-page-title">帮助中心</text>
   <view class="oMo-flex-col group mt-17">
     <view class="oMo-flex-col section_2">
       <text class="oMo-self-start font text">一.扫码问题</text>
       <view class="oMo-self-stretch group_2">
         <text class="font_2">1.扫码后页面没反应，怎么办？</text>
-        <text class="font_3">
-          您好，请先检查手机网络是否通畅，或尝试下拉页面刷新；若车辆上的二维码模糊无法识别，可更换附近另一辆共享车扫码，也可通过小程序“我要反馈”
-          或拨打客服电话（400-XXXXXXX）联系我们。
-        </text>
+        <text class="font_3">您好，请先检查手机网络是否通畅，或尝试下拉页面刷新；若车辆上的二维码模糊无法识别，可更换附近另一辆共享车扫码，也可通过小程序“我要反馈” 或拨打客服电话（400-XXXXXXX）联系我们。</text>
         <text class="font_2">2.扫码提示 “车辆已被占用”，但现场没看到有人用车？</text>
         <text class="font_3">可能是上一位用户的</text>
         <text class="font_4">订单未正常结束</text>
@@ -118,7 +113,7 @@
       </view>
     </view>
   </view>
-  <view class="oMo-flex-col oMo-justify-start oMo-items-end text-wrapper mt-17" bind:tap="onFeedbackTap">
+  <view class="omo-primary oMo-flex-col oMo-justify-start oMo-items-end text-wrapper mt-17" bind:tap="onFeedbackTap">
     <text class="font text_3">我要反馈</text>
   </view>
   <view wx:if="{{showFeedback}}" class="feedback-mask" catchtap="closeFeedback"></view>

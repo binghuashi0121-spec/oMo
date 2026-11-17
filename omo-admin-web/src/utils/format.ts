@@ -21,6 +21,7 @@ export const orderStatusLabel: Record<string, string> = {
   active: '进行中',
   completed: '已完成',
   cancelled: '已取消',
+  unknown: '未知',
 };
 
 export const vehicleStatusLabel: Record<string, string> = {

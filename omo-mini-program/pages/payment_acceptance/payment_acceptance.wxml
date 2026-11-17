@@ -1,0 +1,23 @@
+<view class="page">
+  <view class="title">微信支付内部验收</view>
+  <view wx:if="{{enabled}}" class="notice">本页使用真实资金。每笔{{amountText}}元，最多两笔，累计{{maximumTotalText}}元。服务端确认付款后自动申请全额退款。不创建用车行程，不控制车辆。</view>
+  <view class="status">{{message}}</view>
+  <view wx:if="{{identityPreparationEnabled || identityPreparation || identityMessage}}" class="identity-panel">
+    <view class="identity-title">本人验收身份</view>
+    <view class="identity-status">{{identityMessage}}</view>
+    <view wx:if="{{identityPreparation}}" class="identity-reference">
+      <text>核对编号</text>
+      <text class="identity-reference-value" selectable="true">{{identityPreparation.preparationRef}}</text>
+      <button size="mini" bindtap="copyPreparationRef">复制核对编号</button>
+    </view>
+    <view wx:if="{{identityPreparation && identityPreparation.status === 'pending'}}" class="identity-hint">请将本人手机显示的核对编号告诉验收负责人。</view>
+    <button wx:if="{{available && identityPreparationEnabled && !identityPreparation}}" disabled="{{busy}}" bindtap="prepareIdentity">准备验收身份</button>
+  </view>
+  <view wx:if="{{enabled && payment}}">商户订单号：{{payment.paymentId}}</view>
+  <view wx:if="{{enabled && payment && payment.refundId}}">退款单号：{{payment.refundId}}</view>
+  <view wx:if="{{enabled && payment && payment.receiptConfirmedAt}}">付款人到账核对：已登记</view>
+  <view wx:if="{{enabled}}" class="notice">退款处理中不等于到账。请在微信账单核对，并联系负责人登记；第一笔核对后才能开始第二笔。</view>
+  <button wx:if="{{available && enabled}}" disabled="{{busy}}" bindtap="pay">{{payment.receiptConfirmedAt ? '下一笔验收付款' : '付款或恢复收银台'}}{{amountText}}元</button>
+  <button wx:if="{{available}}" disabled="{{busy}}" bindtap="refresh">刷新验收状态</button>
+  <button wx:if="{{available && enabled && payment.status === 'pending'}}" disabled="{{busy}}" bindtap="cancel">关闭未付款验收单</button>
+</view>

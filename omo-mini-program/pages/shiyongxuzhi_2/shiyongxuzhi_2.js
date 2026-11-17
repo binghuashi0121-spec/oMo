@@ -1,4 +1,5 @@
-Page({
+const { withNavigationLayout } = require('../../utils/navigationLayout');
+Page(withNavigationLayout({
   data: {},
 
   onShareAppMessage() {
@@ -9,4 +10,4 @@ Page({
       wx.navigateBack({ delta: 1 });
     }, 200);
   },
-});
+}));

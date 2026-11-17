@@ -1,4 +1,4 @@
-function memoryDatabase(seed = {}, sdkStyle = false) {
+function memoryDatabase(seed = {}, sdkStyle = false, loadSdk = require) {
   let state = structuredClone(seed), tail = Promise.resolve();
   const clone = value => value == null ? value : structuredClone(value);
   function adapter(getState) {
@@ -11,12 +11,12 @@ function memoryDatabase(seed = {}, sdkStyle = false) {
           async update(value) { if (!table()[id]) throw new Error('document not exist'); Object.assign(table()[id], clone(value)); }
         }; },
         where(condition) {
-          let limit = Infinity, order, skip = 0;
+          let limit = Infinity, order, direction = 1, skip = 0;
           const query = {
-            limit(n) { limit = n; return query; }, skip(n) { skip = n; return query; }, orderBy(field) { order = field; return query; },
+            limit(n) { limit = n; return query; }, skip(n) { skip = n; return query; }, orderBy(field, mode) { order = field; direction = mode === 'desc' ? -1 : 1; return query; },
             async get() {
               let values = Object.entries(table()).map(([id, value]) => ({ ...clone(value), _id: id })).filter(value => Object.entries(condition).every(([key, expected]) => expected?.operator === 'in' ? expected.value.includes(value[key]) : expected?.operator === 'lte' ? value[key] <= expected.value : value[key] === expected));
-              if (order) values.sort((a,b) => a[order] - b[order]);
+              if (order) values.sort((a,b) => (a[order] - b[order]) * direction);
               return { data: values.slice(skip, skip + limit) };
             }
           }; return query;
@@ -32,8 +32,8 @@ function memoryDatabase(seed = {}, sdkStyle = false) {
         let value;
         if (!sdkStyle) value = await callback(adapter(() => snapshot));
         else {
-          const { Db } = require('../node_modules/@cloudbase/database/dist/commonjs');
-          const { EJSON } = require('../node_modules/bson');
+          const { Db } = loadSdk('@cloudbase/database');
+          const { EJSON } = loadSdk('bson');
           const previous = Db.reqClass;
           Db.reqClass = class {
             async send(action, params = {}) {

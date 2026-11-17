@@ -1,4 +1,5 @@
-Page({
+const { withNavigationLayout } = require('../../utils/navigationLayout');
+Page(withNavigationLayout({
   data: { showFeedback: false },
 
   onShareAppMessage() {
@@ -13,4 +14,4 @@ Page({
   closeFeedback() {
     this.setData({ showFeedback: false });
   }
-});
+}));

@@ -5,7 +5,7 @@ export const normalizeOrderStatus = (value: unknown): OrderStatus => {
   const status = String(value || '').toLowerCase();
   if (status === 'ongoing') return 'active';
   if (['waiting_pickup', 'active', 'completed', 'cancelled'].includes(status)) return status as OrderStatus;
-  return 'cancelled';
+  return 'unknown';
 };
 export const normalizeVehicleStatus = (value: unknown): VehicleStatus => {
   const status = String(value || '').toLowerCase();

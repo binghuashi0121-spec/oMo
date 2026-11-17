@@ -179,6 +179,7 @@ function isBridgeSuccess(result) {
 }
 
 module.exports = {
+  paymentIdentityHeader,
   getContainerEnv,
   buildContainerPath,
   buildContainerHeaders,

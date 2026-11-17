@@ -1,35 +1,43 @@
-<view class="oMo-flex-col page">
-  <view class="oMo-flex-col oMo-justify-start oMo-items-start oMo-relative section">
-    <view class="oMo-flex-col oMo-justify-start oMo-items-start oMo-relative group">
-      <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper" bind:tap="onClick" hover-class="tap-press">
+<view class="omo-navigation-page omo-visual oMo-flex-col page" style="padding-top: {{omoNavigationTop}}px;">
+  <view class="omo-header-shell oMo-flex-col oMo-justify-start oMo-items-start oMo-relative section">
+<view class="omo-header-row">
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper" bind:tap="onClick" hover-class="tap-press">
         <image
           class="image_2"
-          src="../../pictures/shoudongshuru/home_page.png"
-        />
+          src="../../pictures/shoudongshuru/home_page.png"  mode="aspectFit" />
       </view>
-      <image
-        class="image pos"
+<view class="omo-header-wordmark"><image
+        class="omo-header-logo image pos"
         src="../../pictures/shoudongshuru/oMo_logo.png"
-      />
-    </view>
-    <view class="oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2 pos_2" bind:tap="onClick_1" hover-class="tap-press">
+       mode="aspectFit" /></view>
+<view class="omo-header-action oMo-flex-col oMo-justify-start oMo-items-center image-wrapper_2 pos_2" bind:tap="onClick_1" hover-class="tap-press">
       <image
         class="image_2"
-        src="../../pictures/shoudongshuru/help_center.png"
-      />
+        src="../../pictures/shoudongshuru/help_center.png"  mode="aspectFit" />
     </view>
-  </view>
-  <view class="oMo-flex-row oMo-items-center oMo-self-stretch manual-input-bar">
-    <text class="manual-input-label">手动输入</text>
+</view>
+</view>
+  <view class="oMo-flex-row oMo-items-center oMo-self-stretch manual-input-bar omo-panel omo-field">
+    <text class="manual-input-label">手动输入车辆编号</text>
     <input class="manual-input" placeholder="请输入车辆编号" value="{{vehicleId}}" bindinput="onManualInput" bindtap="onManualTap"/>
     <image class="image_4 scan-icon" src="../../pictures/shoudongshuru/scan_input.png" bind:tap="onScan"/>
+    <text class="manual-input-hint">车辆编号位于车身，请查看后输入。</text>
   </view>
 
-  <view class="oMo-flex-col oMo-justify-start oMo-items-center text-wrapper" bind:tap="onClick_2">
+  <view class="manual-guide omo-panel">
+    <image class="manual-guide-vehicle" src="../../pictures/zhifu_pay/car_model.png" mode="aspectFit" />
+    <view class="manual-guide-steps">
+      <view class="manual-guide-step"><text class="manual-step-number">1</text><text>查看车身编号</text></view>
+      <view class="manual-guide-step"><text class="manual-step-number">2</text><text>输入或扫码</text></view>
+      <view class="manual-guide-step"><text class="manual-step-number">3</text><text>确认</text></view>
+    </view>
+  </view>
+
+  <view class="oMo-flex-col oMo-justify-start oMo-items-center text-wrapper omo-primary" bind:tap="onClick_2" hover-class="omo-pressed">
     <text class="text">确定</text>
   </view>
 
-  <view class="oMo-flex-row oMo-justify-between section_2">
+  <view class="manual-mode-footer"><view class="oMo-flex-row oMo-justify-between section_2 omo-panel">
     <image
       class="image_4"
       src="../../pictures/shoudongshuru/scan_input.png"
@@ -39,5 +47,5 @@
       class="image_5"
       src="../../pictures/shoudongshuru/Manual_input.png"
     />
-  </view>
+  </view></view>
 </view>

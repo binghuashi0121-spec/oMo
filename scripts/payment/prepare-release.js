@@ -42,7 +42,7 @@ function prepareRelease({ onlineDir, baselineDir, outputDir, sourceRoot = root, 
   for (const file of baseFiles) fs.copyFileSync(path.join(sourceRoot,'omo-mqtt-bridge',file),path.join(bridgeDir,file));
   const app = preserveOnlineEnvelope(normalized(fs.readFileSync(path.join(sourceRoot,'omo-mqtt-bridge/app.js'),'utf8')), online);
   fs.writeFileSync(path.join(bridgeDir,'app.js'), app);
-  for (const file of ['paymentService.js','billingEvidence.js','paymentGateway.js','wechatPayProvider.js','paymentIdentity.js','mqttClientIdentity.js']) fs.copyFileSync(path.join(sourceRoot,'omo-mqtt-bridge',file),path.join(bridgeDir,file));
+  for (const file of ['paymentAcceptance.js','paymentService.js','billingEvidence.js','paymentGateway.js','wechatPayProvider.js','paymentIdentity.js','mqttClientIdentity.js']) fs.copyFileSync(path.join(sourceRoot,'omo-mqtt-bridge',file),path.join(bridgeDir,file));
   // The CLI creates this file before upload when absent. Seal it explicitly so
   // the downloaded artifact has exactly the inventory reviewed before deploy.
   fs.writeFileSync(path.join(bridgeDir,'cloudbaserc.json'), JSON.stringify({
@@ -55,7 +55,7 @@ function prepareRelease({ onlineDir, baselineDir, outputDir, sourceRoot = root, 
     if (file.endsWith('.js')) { const result=spawnSync(process.execPath,['--check',filename],{encoding:'utf8'});if(result.status!==0)throw new Error(`Candidate syntax failed: ${file}`); }
   }
   const manifest = { status:'LOCAL_CANDIDATE_NOT_DEPLOYED', targetEnv:'omo-platform-staging-d5a30d0fd8f', targetService:'mqtt-bridge-staging', sourceRevision, sourceGitHead, baselineArtifactDigest,
-    preservedOnlineCommandEnvelope:true, paymentsEnabled:false, databaseModified:false, files,
+    preservedOnlineCommandEnvelope:true, paymentsEnabled:false, acceptanceEnabled:false, databaseModified:false, files,
     sourceSnapshotDigest, onlineSourceHashes: onlineFiles, artifactDigest: digest(JSON.stringify(files)),
     remainingGates:['supplier_meter_policy_and_samples','merchant_onboarding','payment_identity_function_deployment','backend_only_database_rules','callback_routing','real_payment_and_refund','safe_vehicle_release','production_environment_access','phone_regression','review','formal_publish_approval'] };
   fs.writeFileSync(path.join(outputDir,'manifest.json'),JSON.stringify(manifest,null,2)+'\n',{mode:0o600});

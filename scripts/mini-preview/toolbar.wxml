@@ -1,0 +1,17 @@
+<view class="ui-preview-dock">
+  <button wx:if="{{!uiPreviewExpanded}}" class="ui-preview-toggle" bindtap="uiPreviewToggle" aria-label="展开预览导航">导航</button>
+  <view wx:else class="ui-preview-panel">
+    <view class="ui-preview-header">
+      <text class="ui-preview-label">{{uiPreviewTitle}} · 展示数据</text>
+      <button class="ui-preview-close" size="mini" bindtap="uiPreviewToggle" aria-label="收起预览导航">收起</button>
+    </view>
+    <picker mode="selector" range="{{uiPreviewSceneOptions}}" range-key="title" value="{{uiPreviewSceneIndex}}" bindchange="uiPreviewChooseScene">
+      <view class="ui-preview-picker">跳转页面<text class="ui-preview-chevron"></text></view>
+    </picker>
+    <view class="ui-preview-buttons">
+      <button size="mini" bindtap="uiPreviewDirectory">目录</button>
+      <button size="mini" bindtap="uiPreviewPrevious">上一页</button>
+      <button size="mini" bindtap="uiPreviewNext">下一页</button>
+    </view>
+  </view>
+</view>
