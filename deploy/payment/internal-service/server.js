@@ -7,6 +7,8 @@ const { createPaymentService } = require('../../../omo-mqtt-bridge/paymentServic
 const { createWechatPayProvider } = require('../../../omo-mqtt-bridge/wechatPayProvider');
 const { createPaymentIdentityVerifier } = require('../../../omo-mqtt-bridge/paymentIdentity');
 const { registerIdentityPreparationRoutes } = require('../../../omo-mqtt-bridge/paymentIdentityPreparation');
+const { createIdentityPreparationRpc } = require('./identity-preparation-rpc');
+const { createCheckoutRpc } = require('./checkout-rpc');
 const { prepareRuntimeSecrets } = require('./runtime-secrets');
 const { prepareDatabaseCredentials, restrictPaymentDatabase } = require('./runtime-database');
 
@@ -17,6 +19,14 @@ function createServer({ env = process.env, db, provider = createWechatPayProvide
   databaseStatus = { ready: false } } = {}) {
   const app = express();
   const identityVerifier = createPaymentIdentityVerifier(env, now);
+  const identityRpc = createIdentityPreparationRpc({ env, now });
+  const checkout = createCheckoutRpc({ env, now });
+  if (env.PAYMENT_IDENTITY_PREPARATION_RPC_ENABLED === 'true' && (!identityRpc.ready || !db)) {
+    throw new Error('Identity preparation RPC requires dedicated credentials and the staging database');
+  }
+  if (env.PAYMENT_ACCEPTANCE_CHECKOUT_RPC_ENABLED === 'true' && (!checkout.ready || !db)) {
+    throw new Error('Checkout RPC requires an independent key, a confirmed identity reference and staging database');
+  }
   const service = createPaymentService({
     db: db ? restrictPaymentDatabase(db) : undefined, provider, env, now, acceptanceOnly: true, identityReady: identityVerifier.enabled
   });
@@ -27,9 +37,14 @@ function createServer({ env = process.env, db, provider = createWechatPayProvide
   app.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   app.use(express.json({ limit: '64kb', verify: (req, res, bytes) => { req.rawBody = Buffer.from(bytes); } }));
   app.get('/health', (req, res) => res.json({ ok: true, service: name, processingEnabled: service.processingEnabled,
-    runtimeSecretsReady, identityReady: identityVerifier.enabled, databaseReady: databaseStatus.ready }));
-  registerIdentityPreparationRoutes(app, { env, db: db ? restrictPaymentDatabase(db) : undefined, identityVerifier, now });
-  registerPaymentGateway(app, { service, provider, identityVerifier, acceptanceOnly: true });
+    runtimeSecretsReady, identityReady: identityVerifier.enabled, identityPreparationRpcReady: identityRpc.ready,
+    checkoutRpcReady: checkout.ready, databaseReady: databaseStatus.ready }));
+  const preparations = registerIdentityPreparationRoutes(app, { env, db: db ? restrictPaymentDatabase(db) : undefined,
+    identityVerifier, identityRpcReady: identityRpc.ready, now });
+  identityRpc.register(app, preparations);
+  checkout.register(app, preparations, service);
+  registerPaymentGateway(app, { service, provider, identityVerifier, acceptanceOnly: true,
+    acceptanceRpcOnly: checkout.ready, acceptancePreflightEnabled: checkout.preflightEnabled });
   app.use((req, res) => res.status(404).json({ code: 'NOT_FOUND' }));
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
@@ -56,7 +71,8 @@ function startServer(env = process.env) {
     const provider = createWechatPayProvider({ env: secrets.env });
     const probeDatabase = env.PAYMENT_DATABASE_PREFLIGHT === 'true';
     const identitySetupRequested = env.PAYMENT_ACCEPTANCE_IDENTITY_SETUP_ENABLED === 'true';
-    const identityReadConfigured = Boolean(env.PAYMENT_IDENTITY_HMAC_KEY);
+    const identityReadConfigured = Boolean(env.PAYMENT_IDENTITY_HMAC_KEY) || env.PAYMENT_IDENTITY_PREPARATION_RPC_ENABLED === 'true' ||
+      env.PAYMENT_ACCEPTANCE_CHECKOUT_RPC_ENABLED === 'true';
     const cloudbase = provider.enabled || probeDatabase || identitySetupRequested || identityReadConfigured
       ? require('@cloudbase/node-sdk') : undefined;
     const context = cloudbase?.getCloudbaseContext() || {};

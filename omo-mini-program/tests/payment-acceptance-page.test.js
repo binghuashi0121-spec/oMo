@@ -5,11 +5,21 @@ function page(environment, enabled = true, amountFen = 20000, options = {}) {
   let identityConfig = options.identityPreparation;
   const storage = options.storage || new Map();
   const identityRequests = [];
+  const containerRequests = [];
   let clipboard;
   const context = {
     Page(value) { definition = value; },
     getApp: () => ({ globalData: environment }),
+    setTimeout: options.setTimeout || setTimeout,
+    clearTimeout: options.clearTimeout || clearTimeout,
     wx: {
+      cloud: options.cloudUnavailable ? undefined : {
+        async callFunction(request) {
+          identityRequests.push(JSON.parse(JSON.stringify(request)));
+          if (!options.identityResponder) throw new Error('no network');
+          return { result: await options.identityResponder(request) };
+        }
+      },
       getStorageSync(key) {
         if (options.storageUnavailable) throw new Error('local storage unavailable');
         return storage.get(key) || '';
@@ -26,10 +36,10 @@ function page(environment, enabled = true, amountFen = 20000, options = {}) {
     require(name) {
       if (name.includes('AcceptanceApi')) return {
         STAGING, isAcceptanceEnvironment,
+        verifyCheckoutIdentity: options.checkoutResponder,
         async callPaymentAcceptance(request) {
-          identityRequests.push(request);
-          if (!options.identityResponder) throw new Error('no network');
-          return options.identityResponder(request);
+          containerRequests.push(request);
+          throw new Error('Unexpected direct container identity request');
         }
       };
       if (name.includes('AcceptanceFlow')) return {
@@ -50,7 +60,7 @@ function page(environment, enabled = true, amountFen = 20000, options = {}) {
   definition.data = { ...definition.data };
   definition.setData = patch => Object.assign(definition.data, patch);
   return {
-    p: definition, storage, identityRequests,
+    p: definition, storage, identityRequests, containerRequests,
     modal: () => modal, calls: () => calls, recoveries: () => recoveries, clipboard: () => clipboard,
     setIdentityConfig(value) { identityConfig = value; }
   };
@@ -58,6 +68,7 @@ function page(environment, enabled = true, amountFen = 20000, options = {}) {
 test('internal page rejects release/production and never creates a flow or starts cashier on show',()=>{
   for(const env of [{environmentReady:true,cloudEnvId:'production',envVersion:'trial'},{environmentReady:true,cloudEnvId:'omo-platform-staging-d5a30d0fd8f',envVersion:'release'}]) {
     const f=page(env);f.p.onLoad();f.p.onShow();assert.equal(f.p.data.available,false);assert.equal(f.p.flow,undefined);assert.equal(f.calls(),0);
+    assert.equal(f.identityRequests.length,0);
   }
 });
 test('one-yuan page uses server limits in the label and confirmation',async()=>{
@@ -87,12 +98,35 @@ test('page needs explicit modal confirmation; cancel does not initiate payment',
 
 
 const trialEnvironment = { environmentReady: true, cloudEnvId: STAGING, envVersion: 'trial' };
-const identityBase = '/payment/acceptance/identity-preparations';
 const identityStorageKey = `payment_acceptance_identity:${STAGING}`;
 const preparationRef = 'I0123456789abcdef0123456789ab';
 const identityWindow = () => ({ enabled: true, sessionRef: 'setup-session-one', expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString() });
 const identityRecord = (status = 'pending') => ({ preparationRef, status, expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString() });
 const identityResult = status => ({ code: 0, data: identityRecord(status) });
+
+test('checkout verification restores from the server on reentry with collection off', async () => {
+  const storage = new Map([[identityStorageKey, { preparationRef, sessionRef: 'setup-session-one' }]]);
+  let checks = 0;
+  const options = {
+    storage, identityResponder: () => identityResult('confirmed'),
+    configResponder: () => ({ enabled: false, checkoutPreflight: true }),
+    async checkoutResponder() { checks++; return { code: 0, data: { verified: true } }; }
+  };
+  const first = page(trialEnvironment, false, 100, options);
+  first.p.onLoad(); await first.p.refresh();
+  assert.equal(first.p.data.checkoutPreflightEnabled, true);
+  assert.equal(checks, 0);
+  await first.p.verifyCheckout();
+  const reentered = page(trialEnvironment, false, 100, options);
+  reentered.p.onLoad(); await reentered.p.refresh();
+  reentered.p.pay();
+  assert.equal(checks, 2);
+  assert.equal(reentered.p.data.checkoutMessage, '付款身份校验通过');
+  assert.equal(reentered.p.data.identityMessage, '身份核对已完成');
+  assert.equal(reentered.p.data.message, '收款未开启');
+  assert.equal(reentered.modal(), undefined);
+  assert.equal(reentered.recoveries(), 0);
+});
 
 test('closed payment page prepares an identity only after a click and copies only the reference', async () => {
   const window = identityWindow();
@@ -103,10 +137,11 @@ test('closed payment page prepares an identity only after a click and copies onl
   assert.equal(f.p.data.identityPreparationEnabled, true);
   assert.equal(f.identityRequests.length, 0);
   await f.p.prepareIdentity();
-  assert.equal(f.identityRequests.length, 1);
-  assert.equal(f.identityRequests[0].path, identityBase);
-  assert.equal(f.identityRequests[0].method, 'POST');
-  assert.equal(JSON.stringify(f.identityRequests[0].data), JSON.stringify({ sessionRef: window.sessionRef }));
+  assert.deepEqual(f.identityRequests, [{
+    name: 'paymentIdentity', config: { env: STAGING },
+    data: { action: 'prepareIdentity', sessionRef: window.sessionRef }
+  }]);
+  assert.equal(f.containerRequests.length, 0);
   assert.equal(f.p.data.identityPreparation.preparationRef, preparationRef);
   assert.equal(f.p.data.message, '收款未开启');
   f.p.copyPreparationRef();
@@ -121,9 +156,11 @@ test('reentry restores a saved preparation with an authenticated read while paym
   const f = page(trialEnvironment, false, 100, { storage, identityPreparation: identityWindow(), identityResponder: () => identityResult('confirmed') });
   f.p.onLoad();
   await f.p.refresh();
-  assert.equal(f.identityRequests.length, 1);
-  assert.equal(f.identityRequests[0].method, 'GET');
-  assert.equal(f.identityRequests[0].path, `${identityBase}/${preparationRef}`);
+  assert.deepEqual(f.identityRequests, [{
+    name: 'paymentIdentity', config: { env: STAGING },
+    data: { action: 'readIdentity', preparationRef }
+  }]);
+  assert.equal(f.containerRequests.length, 0);
   assert.equal(f.p.data.identityPreparation.status, 'confirmed');
   assert.equal(f.p.data.identityMessage, '身份核对已完成');
   assert.equal(f.p.data.message, '收款未开启');
@@ -172,7 +209,7 @@ test('repeated clicks share the busy guard and a lost response can be retried wi
   let attempts = 0;
   const retry = page(trialEnvironment, false, 100, { identityPreparation: identityWindow(), identityResponder() {
     attempts += 1;
-    if (attempts === 1) throw new Error('网络暂不可用');
+    if (attempts === 1) throw new Error('internal credentials must never be displayed');
     return identityResult();
   } });
   retry.p.onLoad();
@@ -180,6 +217,7 @@ test('repeated clicks share the busy guard and a lost response can be retried wi
   await retry.p.prepareIdentity();
   assert.equal(retry.storage.has(identityStorageKey), false);
   assert.match(retry.p.data.identityMessage, /网络/);
+  assert.doesNotMatch(retry.p.data.identityMessage, /credentials/);
   await retry.p.prepareIdentity();
   assert.equal(retry.p.data.identityPreparation.preparationRef, preparationRef);
   assert.equal(retry.p.data.message, '收款未开启');
@@ -190,12 +228,66 @@ test('repeated clicks share the busy guard and a lost response can be retried wi
 test('an identity read failure clears stale confirmation and keeps payment closed', async () => {
   const storage = new Map([[identityStorageKey, { preparationRef, sessionRef: 'setup-session-one' }]]);
   const f = page(trialEnvironment, false, 100, { storage, identityPreparation: identityWindow(),
-    identityResponder: () => ({ code: 'PAYMENT_IDENTITY_REQUIRED', msg: '身份未确认，请重试' }) });
+    identityResponder: () => ({ code: 'PAYMENT_IDENTITY_REQUIRED', msg: 'untrusted upstream detail' }) });
   f.p.onLoad();
   f.p.setData({ identityPreparation: identityRecord('confirmed') });
   await f.p.refresh();
   assert.equal(f.p.data.identityPreparation, null);
   assert.match(f.p.data.identityMessage, /身份未确认/);
+  assert.doesNotMatch(f.p.data.identityMessage, /upstream detail/);
+  assert.equal(f.p.data.message, '收款未开启');
+  assert.equal(f.calls(), 0);
+});
+
+test('an identity read for a saved reference ignores a different response reference', async () => {
+  const storage = new Map([[identityStorageKey, { preparationRef, sessionRef: 'setup-session-one' }]]);
+  const f = page(trialEnvironment, false, 100, { storage, identityPreparation: identityWindow(),
+    identityResponder: () => ({ code: 0, data: { ...identityRecord('confirmed'), preparationRef: 'I' + 'a'.repeat(28) } }) });
+  f.p.onLoad();
+  await f.p.refresh();
+  assert.equal(f.p.data.identityPreparation, null);
+  assert.match(f.p.data.identityMessage, /结果未确认/);
+  assert.equal(f.storage.get(identityStorageKey).preparationRef, preparationRef);
+  assert.equal(f.p.data.message, '收款未开启');
+  assert.equal(f.calls(), 0);
+});
+
+test('a timed-out identity request ignores a late response and releases the page for a manual retry', async () => {
+  let timeout, complete;
+  let cleared = false;
+  const pending = new Promise(resolve => { complete = resolve; });
+  const f = page(trialEnvironment, false, 100, {
+    identityPreparation: identityWindow(),
+    identityResponder: () => pending,
+    setTimeout(callback, timeoutMs) { assert.equal(timeoutMs, 15000); timeout = callback; return 17; },
+    clearTimeout(timer) { assert.equal(timer, 17); cleared = true; }
+  });
+  f.p.onLoad();
+  await f.p.refresh();
+  const preparing = f.p.prepareIdentity();
+  assert.equal(f.p.data.busy, true);
+  timeout();
+  await preparing;
+  complete(identityResult());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cleared, true);
+  assert.equal(f.p.data.busy, false);
+  assert.match(f.p.data.identityMessage, /检查网络后重试/);
+  assert.equal(f.p.data.identityPreparation, null);
+  assert.equal(f.storage.has(identityStorageKey), false);
+  assert.equal(f.p.data.message, '收款未开启');
+  assert.equal(f.calls(), 0);
+});
+
+test('an older identity function that only returns tokens cannot enroll identity or trigger a fallback', async () => {
+  const f = page(trialEnvironment, false, 100, { identityPreparation: identityWindow(),
+    identityResponder: () => ({ code: 0, data: { token: 'unexpected-token', expiresAt: Date.now() + 300000 } }) });
+  f.p.onLoad();
+  await f.p.refresh();
+  await f.p.prepareIdentity();
+  assert.match(f.p.data.identityMessage, /结果未确认/);
+  assert.equal(f.storage.has(identityStorageKey), false);
+  assert.equal(f.containerRequests.length, 0);
   assert.equal(f.p.data.message, '收款未开启');
   assert.equal(f.calls(), 0);
 });

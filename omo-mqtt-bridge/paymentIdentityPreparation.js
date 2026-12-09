@@ -1,5 +1,5 @@
 const { createHash } = require('node:crypto');
-const { getTrustedCloudBaseIdentity } = require('./cloudbaseIdentity');
+const { diagnoseCloudBaseIdentity, getTrustedCloudBaseIdentity } = require('./cloudbaseIdentity');
 const { runTransaction } = require('./transactionDb');
 const { reference } = require('./paymentAcceptance');
 
@@ -101,8 +101,51 @@ function createIdentityPreparationService({ env = process.env, db, identityReady
   return { config, prepare, owned };
 }
 
-function registerIdentityPreparationRoutes(app, { env, db, identityVerifier, now }) {
-  const service = createIdentityPreparationService({ env, db, identityReady: identityVerifier.enabled, now });
+// Only report fixed reason codes. Request headers, tokens and identifiers must
+// never be copied into the response or application logs.
+function sourceRejectionCode(headers, signed) {
+  if (!signed || headers['x-wx-openid'] !== signed.openid ||
+      headers['x-wx-appid'] !== signed.appid || headers['x-wx-env'] !== signed.env) return 'S1';
+  const source = headers['x-wx-source'];
+  if (Array.isArray(source) || (typeof source === 'string' && source.includes(','))) return 'S4';
+  if (source === 'wx_wx_client') return 'S2';
+  return typeof source === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(source) ? 'S3' : 'S5';
+}
+
+// This opt-in probe can describe just the source marker to the matching caller.
+// It never authenticates a request or allows the identity record to be written.
+function sourceDetail(req, signed, config) {
+  const headers = req.headers;
+  if (!config.enabled || !req.body || Array.isArray(req.body) ||
+      Object.keys(req.body).length !== 1 || req.body.sessionRef !== config.sessionRef ||
+      !signed || headers['x-wx-openid'] !== signed.openid ||
+      headers['x-wx-appid'] !== signed.appid || headers['x-wx-env'] !== signed.env) return '';
+  const source = headers['x-wx-source'];
+  return typeof source === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(source) &&
+    ![signed.openid, signed.appid, signed.env].some(value => source.includes(value)) ? source : '';
+}
+
+function rejectionCode(req, identity, signed, token) {
+  const codes = [];
+  if (!signed) codes.push(token === undefined ? 'T0' : 'T1');
+  if (!identity) {
+    const d = diagnoseCloudBaseIdentity(req);
+    if (!d.openidPresent) codes.push('O0');
+    else if (!d.openidFormatValid) codes.push('O1');
+    if (!d.envPresent) codes.push('E0');
+    else if (!d.envMatchesExpected) codes.push('E1');
+    if (!d.appidPresent) codes.push('A0');
+    else if (!d.appidMatchesExpected) codes.push('A1');
+    if (!d.sourcePresent) codes.push('S0');
+    else if (!d.sourceAccepted) codes.push(sourceRejectionCode(req.headers, signed));
+  } else if (signed && (signed.openid !== identity.openid || signed.env !== identity.env || signed.appid !== identity.appid)) {
+    codes.push('M1');
+  }
+  return `ID-${codes.join('-') || 'C1'}`;
+}
+
+function registerIdentityPreparationRoutes(app, { env, db, identityVerifier, identityRpcReady = false, now }) {
+  const service = createIdentityPreparationService({ env, db, identityReady: identityVerifier.enabled || identityRpcReady, now });
   const prefix = '/mqtt/payment/acceptance';
   app.get(`${prefix}/config`, (req, res, next) => {
     const json = res.json;
@@ -117,11 +160,20 @@ function registerIdentityPreparationRoutes(app, { env, db, identityVerifier, now
 
   const authenticated = action => async (req, res) => {
     const identity = getTrustedCloudBaseIdentity(req);
-    const signed = identityVerifier.verify(req.headers['x-omo-payment-token']);
-    if (!identity || !signed || env.TCB_ENV !== STAGING_ENV || env.WECHAT_APP_ID !== APP_ID ||
+    const token = req.headers['x-omo-payment-token'];
+    const signed = identityVerifier.verify(token);
+    const sourceProbe = req.method === 'POST' && env.PAYMENT_ACCEPTANCE_IDENTITY_SETUP_SOURCE_DETAIL === 'true';
+    if (sourceProbe || !identity || !signed || env.TCB_ENV !== STAGING_ENV || env.WECHAT_APP_ID !== APP_ID ||
         identity.env !== env.TCB_ENV || identity.appid !== env.WECHAT_APP_ID ||
         signed.openid !== identity.openid || signed.env !== identity.env || signed.appid !== identity.appid) {
-      return res.status(401).json({ code: 'PAYMENT_IDENTITY_REQUIRED', msg: '支付身份未确认，请从小程序重新操作' });
+      const config = service.config();
+      let diagnostic = '';
+      if (req.method === 'POST' && env.PAYMENT_ACCEPTANCE_IDENTITY_SETUP_DIAGNOSTICS === 'true' && config.enabled) {
+        const source = sourceProbe ? sourceDetail(req, signed, config) : '';
+        const code = rejectionCode(req, identity, signed, token);
+        diagnostic = `（定位码 ${code}${source ? `；来源标记 ${source}` : ''}）`;
+      }
+      return res.status(401).json({ code: 'PAYMENT_IDENTITY_REQUIRED', msg: `支付身份未确认，请从小程序重新操作${diagnostic}` });
     }
     try {
       return res.json({ code: 0, msg: 'ok', data: await action(req, identity.openid) });

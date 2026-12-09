@@ -1,11 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),crypto=require('node:crypto'),path=require('node:path');
+const {createRequire}=require('node:module');
 const {createPaymentIdentityVerifier}=require('../paymentIdentity');
 function fixture() {
   const time=Date.now(),key=crypto.randomBytes(32).toString('base64'),envId='omo-platform-staging-d5a30d0fd8f',appid='wx6443442c17eb3220';
   const env={PAYMENT_IDENTITY_HMAC_KEY:key,PAYMENT_ENV_ID:envId,PAYMENT_APP_ID:appid};
   const context={namespace:envId,environment:JSON.stringify({WX_APPID:appid,WX_OPENID:'real_openid_123'})};
-  const sandbox={exports:{},Buffer,Date:{now:()=>time},process:{env},require:name=>name==='@cloudbase/node-sdk'?require('../node_modules/@cloudbase/node-sdk'):require(name)};
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../omo-mini-program/cloudfunctions/paymentIdentity/index.js'),'utf8'),sandbox);
+  const entry=path.resolve(__dirname,'../../omo-mini-program/cloudfunctions/paymentIdentity/index.js');
+  const sandbox={exports:{},Buffer,Date:{now:()=>time},process:{env},require:createRequire(entry)};
+  vm.runInNewContext(fs.readFileSync(entry,'utf8'),sandbox);
   const config={TCB_ENV:envId,WECHAT_APP_ID:appid,PAYMENT_IDENTITY_HMAC_KEY:key};
   return {issue:event=>sandbox.exports.main(event,context),context,env,config,time,verifier:createPaymentIdentityVerifier(config,()=>time)};
 }

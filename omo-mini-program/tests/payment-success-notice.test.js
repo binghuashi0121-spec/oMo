@@ -38,12 +38,17 @@ test('storage failure cannot block navigation or cause repeated display in the s
   assert.equal(notice.take('trip-1', 'OMO_0008', 'waiting_pickup', platform), true);
   assert.equal(notice.queue(payment(), platform), null);
 });
-function loadPage(name, notice, platform) {
+function loadPage(name, notice, platform, { bridgeRequest, schedule = setTimeout } = {}) {
   const filename = path.resolve(__dirname, `../pages/${name}/${name}.js`);
   const localRequire = createRequire(filename); let definition;
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
-    require(request) { if (request === '../../utils/paymentSuccessNotice') return { paymentSuccessNotice: notice }; return localRequire(request); },
-    Page(value) { definition = value; }, wx: platform, console, Date, setTimeout, clearTimeout, setInterval, clearInterval
+    require(request) {
+      if (request === '../../utils/paymentSuccessNotice') return { paymentSuccessNotice: notice };
+      const loaded = localRequire(request);
+      if (request === '../../utils/bridgeApi' && bridgeRequest) return { ...loaded, callBridge: bridgeRequest };
+      return loaded;
+    },
+    Page(value) { definition = value; }, wx: platform, console, Date, setTimeout: schedule, clearTimeout, setInterval, clearInterval
   }, { filename });
   return { ...definition, data: { ...definition.data }, setData(values) { Object.assign(this.data, values); } };
 }
@@ -74,3 +79,42 @@ test('command failure does not queue success and failed navigation clears handof
   page.enterExistingTrip(payment('active').trip, payment('active'));
   assert.equal(notice.take('trip-1', 'OMO_0008', 'active', platform), false);
 });
+
+for (const cancel of [false, true]) {
+  test(`paid pickup command failure ${cancel ? 'requests cancellation after confirmation' : 'returns to waiting without cancelling'}`, async () => {
+    const notice = createPaymentSuccessNotice();
+    const requests = [], toasts = [];
+    let modal, navigate;
+    const navigation = new Promise(resolve => { navigate = resolve; });
+    const platform = {
+      ...storage(), showLoading() {}, hideLoading() {},
+      showModal(options) { modal = options; },
+      showToast(options) { toasts.push(options.title); },
+      removeStorageSync(key) { this.setStorageSync(key, null); },
+      reLaunch(options) { navigate(options.url); }
+    };
+    const page = loadPage('zhifu', notice, platform, {
+      bridgeRequest: async ({ path, method, data }) => {
+        requests.push({ path, method, tripId: data.tripId });
+        return { code: 0, data: { refundStatus: 'requested' } };
+      },
+      schedule(callback) { callback(); }
+    });
+    page.data.ugvID = 'OMO_0008';
+    page.paymentFlow = () => ({ pay: async () => payment() });
+    page.sendVehicleCommand = (_id, _type, _command, done) => done(false, { code: 'BRIDGE_REQUEST_FAILED' });
+    await page.payRealDeposit();
+    assert.equal(modal.confirmText, '取消订单');
+    assert.equal(modal.cancelText, '返回等待页');
+    assert.equal(requests.length, 0);
+    modal.success({ confirm: cancel });
+    if (cancel) {
+      assert.equal(await navigation, '/pages/shouye2/shouye2');
+      assert.deepEqual(requests, [{ path: '/trip/cancel', method: 'POST', tripId: 'trip-1' }]);
+      assert.deepEqual(toasts, ['已申请取消退款']);
+    } else {
+      assert.equal(await navigation, '/pages/dengdaiquche/dengdaiquche?tripId=trip-1&ugvID=OMO_0008');
+      assert.equal(requests.length, 0);
+    }
+  });
+}

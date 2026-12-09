@@ -55,31 +55,34 @@ test('acceptance config remains readable when identity signing is unavailable', 
 
 test('financial requests use the trusted identity function and fail closed when it fails', async t => {
   const requests = [];
-  let issueToken = false;
+  const commands = [];
+  let serviceReady = false;
   globalThis.getApp = () => ({ globalData: { envVersion: 'trial', environmentReady: true, cloudEnvId: STAGING } });
   globalThis.wx = { cloud: {
     async callFunction(request) {
-      assert.deepEqual(request, { name: 'paymentIdentity', config: { env: STAGING } });
-      if (!issueToken) throw new Error('identity unavailable');
-      return { result: { code: 0, data: { token: 'signed-fixture', expiresAt: Date.now() + 300000 } } };
+      assert.equal(request.name, 'paymentIdentity');
+      assert.equal(request.config.env, STAGING);
+      assert.equal(request.data.action, 'acceptancePayment');
+      commands.push(request.data.command);
+      if (!serviceReady) throw new Error('identity unavailable');
+      return { result: { code: 0, data: {} } };
     },
     callContainer(request) {
       requests.push(request);
-      const needsIdentity = request.path.endsWith('/config') && !request.header['x-omo-payment-token'];
-      request.success({ data: needsIdentity ? { code: 'PAYMENT_IDENTITY_REQUIRED' } : { code: 0, data: {} } });
+      request.success({ data: { code: 'PAYMENT_IDENTITY_REQUIRED' } });
     }
   } };
   t.after(() => { delete globalThis.getApp; delete globalThis.wx; });
   const order = { path: '/payment/acceptance/orders', method: 'POST', data: { idempotencyKey: 'synthetic-key' } };
-  await assert.rejects(callPaymentAcceptance(order), /支付身份未确认/);
+  await assert.rejects(callPaymentAcceptance(order), /支付验收服务暂未响应/);
   assert.equal(requests.length, 0);
-  issueToken = true;
+  serviceReady = true;
   await callPaymentAcceptance({ path: '/payment/acceptance/config' });
   assert.equal(requests[0].header['x-omo-payment-token'], undefined);
-  assert.equal(requests[1].header['x-omo-payment-token'], 'signed-fixture');
   await callPaymentAcceptance(order);
-  assert.equal(requests[2].header['x-omo-payment-token'], 'signed-fixture');
-  assert.equal(requests[2].header['X-WX-SERVICE'], 'payment-acceptance-staging');
+  assert.equal(requests.length, 1);
+  assert.deepEqual(commands, [{ operation: 'create', input: order.data }, { operation: 'config', input: {} },
+    { operation: 'create', input: order.data }]);
 });
 
 test('isolated HTTP service accepts signed checkout identity and only processes acceptance callbacks', async t => {
@@ -127,6 +130,14 @@ test('isolated HTTP service accepts signed checkout identity and only processes 
   assert.equal(oldConfig.data.enabled, false);
   assert.equal((await send('/acceptance/orders', input, legacy)).status, 409);
   const signed = { ...legacy, 'x-omo-acceptance-version': '2' };
+  // The actual iPhone container call previously arrived with source 'other'.
+  // A valid token still cannot authorize that request or a different customer.
+  for (const mismatch of [{ 'x-wx-source': 'other' }, { 'x-wx-openid': 'another-synthetic-user' }]) {
+    const rejected = await send('/acceptance/orders', input, { ...signed, ...mismatch });
+    assert.equal(rejected.status, 401);
+    assert.equal((await rejected.json()).code, 'PAYMENT_IDENTITY_REQUIRED');
+  }
+  assert.equal(Object.keys(db.dump().payment_orders || {}).length, 0);
   assert.equal((await send('/acceptance/orders', { ...input, amountFen: 1 }, signed)).status, 409);
   const order = await (await send('/acceptance/orders', input, signed)).json();
   const repeated = await (await send('/acceptance/orders', input, signed)).json();

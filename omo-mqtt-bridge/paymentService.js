@@ -435,7 +435,14 @@ function createPaymentService({ db, provider, env = process.env, now = Date.now,
     return runTransaction(db, async tx => {
       const trip = await read(tx, 'trips', tripId);
       if (!trip || trip.openid !== openid) throw error('PAYMENT_NOT_FOUND');
-      if (trip.status === 'cancelled') return { tripId, refundStatus: 'requested' };
+      if (trip.status === 'cancelled') {
+        const payment = trip.paymentId && await read(tx, 'payment_orders', trip.paymentId);
+        if (payment?.tripId === tripId && payment.openid === openid && payment.refundId && payment.refundStatus) {
+          return { tripId, refundId: payment.refundId, refundStatus: payment.refundStatus };
+        }
+        // Older cancelled records may not have linked payment details.
+        return { tripId, refundStatus: 'requested' };
+      }
       if (trip.status !== 'waiting_pickup') throw error('PAYMENT_TRIP_ALREADY_ACTIVE');
       const p = await assertPaidTrip(trip, tx);
       await tx.collection('trips').doc(tripId).update({ status: 'cancelled', cancelTime: new Date(now()), endAt: new Date(now()), updateTime: new Date(now()) });

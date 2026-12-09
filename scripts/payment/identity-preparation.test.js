@@ -166,6 +166,96 @@ test('the config extension preserves payment authentication and closes identity 
   assert.deepEqual(f.db.dump(), {});
 });
 
+test('opt-in enrollment diagnostics distinguish dropped headers without exposing request values or enabling identity writes', async t => {
+  const f = fixture({ PAYMENT_ACCEPTANCE_IDENTITY_SETUP_DIAGNOSTICS: 'true' });
+  const request = await httpFixture(t, f);
+  const body = { sessionRef: f.env.PAYMENT_ACCEPTANCE_IDENTITY_SETUP_SESSION_REF };
+  const signed = headers(f);
+  const { 'x-omo-payment-token': token, ...withoutToken } = signed;
+  const { 'x-wx-env': environment, 'x-wx-appid': app, ...withoutPlatform } = signed;
+  const denied = '支付身份未确认，请从小程序重新操作';
+  for (const [identity, suffix] of [
+    [withoutToken, 'ID-T0'],
+    [{ ...withoutPlatform, 'x-wx-source': 'synthetic-private-source' }, 'ID-E0-A0-S1'],
+    [{ ...signed, 'x-wx-openid': 'synthetic-private-other-user' }, 'ID-M1'],
+    [{ ...signed, 'x-omo-payment-token': 'synthetic-private-invalid-token' }, 'ID-T1']
+  ]) {
+    const response = await request('/identity-preparations', { method: 'POST', body, identity });
+    assert.deepEqual(response, { status: 401, body: { code: 'PAYMENT_IDENTITY_REQUIRED', msg: `${denied}（定位码 ${suffix}）` } });
+  }
+  const read = await request('/identity-preparations/I' + '0'.repeat(28), { identity: withoutToken });
+  assert.equal(read.body.msg, denied);
+  f.env.WECHAT_PAY_LIVE_APPROVED = 'true';
+  assert.equal((await request('/identity-preparations', { method: 'POST', body, identity: withoutToken })).body.msg, denied);
+  f.env.WECHAT_PAY_LIVE_APPROVED = 'false';
+  f.advance(MAX_WINDOW_MS + 1);
+  assert.equal((await request('/identity-preparations', { method: 'POST', body, identity: withoutToken })).body.msg, denied);
+  assert.deepEqual(f.db.dump(), {});
+});
+
+test('source diagnosis classifies the real-device candidate only for a matching signed caller and still rejects enrollment', async t => {
+  const f = fixture({ PAYMENT_ACCEPTANCE_IDENTITY_SETUP_DIAGNOSTICS: 'true' });
+  const request = await httpFixture(t, f);
+  const body = { sessionRef: f.env.PAYMENT_ACCEPTANCE_IDENTITY_SETUP_SESSION_REF };
+  const signed = headers(f);
+  for (const [source, override, code] of [
+    ['wx_wx_client', {}, 'ID-S2'],
+    ['unrecognized-source', {}, 'ID-S3'],
+    ['wx_wx_client, wx_client', {}, 'ID-S4'],
+    ['unrecognized/source', {}, 'ID-S5'],
+    ['wx_wx_client', { 'x-wx-openid': 'another-payer' }, 'ID-S1'],
+    ['wx_wx_client', { 'x-wx-appid': 'wx0000000000000000' }, 'ID-A1-S1'],
+    ['wx_wx_client', { 'x-wx-env': 'wrong-environment' }, 'ID-E1-S1'],
+    ['wx_wx_client', { 'x-omo-payment-token': 'invalid-token' }, 'ID-T1-S1']
+  ]) {
+    const response = await request('/identity-preparations', {
+      method: 'POST', body, identity: { ...signed, 'x-wx-source': source, ...override }
+    });
+    assert.deepEqual(response, { status: 401, body: {
+      code: 'PAYMENT_IDENTITY_REQUIRED', msg: `支付身份未确认，请从小程序重新操作（定位码 ${code}）`
+    } });
+  }
+  f.env.PAYMENT_ACCEPTANCE_IDENTITY_SETUP_DIAGNOSTICS = 'false';
+  const response = await request('/identity-preparations', {
+    method: 'POST', body, identity: { ...signed, 'x-wx-source': 'wx_wx_client' }
+  });
+  assert.deepEqual(response, { status: 401, body: { code: 'PAYMENT_IDENTITY_REQUIRED', msg: '支付身份未确认，请从小程序重新操作' } });
+  assert.deepEqual(f.db.dump(), {});
+});
+
+test('source detail is limited to the signed caller in the matching window and never enrolls an identity', async t => {
+  const f = fixture({ PAYMENT_ACCEPTANCE_IDENTITY_SETUP_DIAGNOSTICS: 'true', PAYMENT_ACCEPTANCE_IDENTITY_SETUP_SOURCE_DETAIL: 'true' });
+  const request = await httpFixture(t, f);
+  const body = { sessionRef: f.env.PAYMENT_ACCEPTANCE_IDENTITY_SETUP_SESSION_REF };
+  const caller = headers(f);
+  const source = 'synthetic-source-for-diagnosis';
+  const diagnosticHeaders = { ...caller, 'x-wx-source': source };
+  const post = (identity = diagnosticHeaders, input = body) => request('/identity-preparations', { method: 'POST', body: input, identity });
+  for (const [sourceValue, code] of [[source, 'ID-S3'], ['wx_client', 'ID-C1']]) {
+    const response = await post({ ...caller, 'x-wx-source': sourceValue });
+    assert.equal(response.status, 401);
+    assert.equal(response.body.msg, `支付身份未确认，请从小程序重新操作（定位码 ${code}；来源标记 ${sourceValue}）`);
+  }
+  for (const response of [
+    await post({ ...diagnosticHeaders, 'x-omo-payment-token': 'bad-signature' }),
+    await post({ ...diagnosticHeaders, 'x-wx-openid': 'other-caller' }),
+    await post({ ...diagnosticHeaders, 'x-wx-source': caller['x-wx-openid'] }),
+    await post({ ...diagnosticHeaders, 'x-wx-source': `${source}, wx_client` }),
+    await post(diagnosticHeaders, { sessionRef: 'different-window' }),
+    await post(diagnosticHeaders, { ...body, extra: true }),
+    await request('/identity-preparations/I' + '0'.repeat(28), { identity: diagnosticHeaders })
+  ]) {
+    assert.equal(response.status, 401);
+    assert.doesNotMatch(response.body.msg, /来源标记/);
+  }
+  f.env.PAYMENT_ACCEPTANCE_IDENTITY_SETUP_DIAGNOSTICS = 'false';
+  assert.doesNotMatch((await post()).body.msg, /定位码|来源标记/);
+  f.env.PAYMENT_ACCEPTANCE_IDENTITY_SETUP_DIAGNOSTICS = 'true';
+  f.advance(MAX_WINDOW_MS + 1);
+  assert.doesNotMatch((await post()).body.msg, /定位码|来源标记/);
+  assert.deepEqual(f.db.dump(), {});
+});
+
 test('owner queries restore the same preparation, conceal other owners and work after the preparation window closes', async t => {
   const f = fixture();
   const request = await httpFixture(t, f);

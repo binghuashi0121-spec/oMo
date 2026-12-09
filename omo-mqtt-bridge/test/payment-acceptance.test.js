@@ -102,6 +102,47 @@ test('pausing acceptance or expired approval keeps existing refunds/query operat
   await assert.rejects(f.receipt(p.paymentId),{code:'PAYMENT_ACCEPTANCE_RECEIPT_REQUIRED'});
   await f.service().applyRefund({...f.refundResults[r],status:'SUCCESS'});assert.equal((await f.service().sync(p.paymentId,'user-one')).refundStatus,'success');
 });
+test('a one-yuan refund with insufficient funds retries the original refund while ordering stays paused', async () => {
+  const f = fixture(true, {}, 100);
+  const first = await f.create();
+  const notification = f.success(first.paymentId);
+  await f.service().applyPayment(notification);
+  f.env.PAYMENT_ACCEPTANCE_ENABLED = 'false';
+  const originalRequest = f.provider.requestRefund;
+  const requests = [];
+  f.provider.requestRefund = async args => {
+    requests.push(args);
+    if (requests.length === 1) throw Object.assign(new Error('Simulated insufficient funds'), { code: 'NOT_ENOUGH' });
+    return originalRequest(args);
+  };
+
+  await f.service().sweep();
+  const refundId = f.db.dump().payment_orders[first.paymentId].refundId;
+  const pending = f.db.dump().payment_refunds[refundId];
+  assert.equal(pending.status, 'requested');
+  assert.equal(pending.lastErrorCode, 'NOT_ENOUGH');
+  assert.equal(f.db.dump().payment_orders[first.paymentId].receiptConfirmedAt, undefined);
+  await assert.rejects(f.create('request-key-two'), { code: 'PAYMENT_ACCEPTANCE_DISABLED' });
+  await assert.rejects(f.receipt(first.paymentId), { code: 'PAYMENT_ACCEPTANCE_RECEIPT_REQUIRED' });
+  await f.service().applyPayment(notification);
+  await f.service().sweep();
+  assert.equal(requests.length, 1, 'the retry interval must not be skipped');
+
+  f.advance(61000);
+  await f.service().sweep();
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1], requests[0]);
+  assert.equal(requests[1].outRefundNo, refundId);
+  assert.equal(requests[1].amountFen, 100);
+  const success = { ...f.refundResults[refundId], status: 'SUCCESS' };
+  await f.service().applyRefund(success);
+  await f.service().applyRefund(success);
+  assert.deepEqual(Object.keys(f.db.dump().payment_refunds), [refundId]);
+  assert.equal((await f.service().acceptanceActive('user-one')).refundStatus, 'success');
+  assert.equal(f.db.dump().payment_orders[first.paymentId].receiptConfirmedAt, undefined);
+  assert.equal(Object.keys(f.db.dump().payment_orders).length, 1);
+  assert.equal(f.stats().controls, 0);
+});
 test('actual SDK transaction adapter supports acceptance and receipt; operator tool is dry-run by default', async () => {
   const f=fixture(true),p=await f.create();await f.fullRefund(p.paymentId);
   const input={target:'staging',paymentId:p.paymentId,evidenceRef:'receipt/confirmed',operatorRef:'operator/approved',confirmPayerReceipt:true};

@@ -13,11 +13,13 @@
     <view wx:if="{{identityPreparation && identityPreparation.status === 'pending'}}" class="identity-hint">请将本人手机显示的核对编号告诉验收负责人。</view>
     <button wx:if="{{available && identityPreparationEnabled && !identityPreparation}}" disabled="{{busy}}" bindtap="prepareIdentity">准备验收身份</button>
   </view>
-  <view wx:if="{{enabled && payment}}">商户订单号：{{payment.paymentId}}</view>
-  <view wx:if="{{enabled && payment && payment.refundId}}">退款单号：{{payment.refundId}}</view>
-  <view wx:if="{{enabled && payment && payment.receiptConfirmedAt}}">付款人到账核对：已登记</view>
+  <view wx:if="{{checkoutMessage}}" class="identity-status">{{checkoutMessage}}</view>
+  <button wx:if="{{available && checkoutPreflightEnabled && !enabled}}" disabled="{{busy}}" bindtap="verifyCheckout">验证付款身份</button>
+  <view wx:if="{{(enabled || recoveryEnabled) && payment}}">商户订单号：{{payment.paymentId}}</view>
+  <view wx:if="{{(enabled || recoveryEnabled) && payment && payment.refundId}}">退款单号：{{payment.refundId}}</view>
+  <view wx:if="{{(enabled || recoveryEnabled) && payment && payment.receiptConfirmedAt}}">付款人到账核对：已登记</view>
   <view wx:if="{{enabled}}" class="notice">退款处理中不等于到账。请在微信账单核对，并联系负责人登记；第一笔核对后才能开始第二笔。</view>
   <button wx:if="{{available && enabled}}" disabled="{{busy}}" bindtap="pay">{{payment.receiptConfirmedAt ? '下一笔验收付款' : '付款或恢复收银台'}}{{amountText}}元</button>
   <button wx:if="{{available}}" disabled="{{busy}}" bindtap="refresh">刷新验收状态</button>
-  <button wx:if="{{available && enabled && payment.status === 'pending'}}" disabled="{{busy}}" bindtap="cancel">关闭未付款验收单</button>
+  <button wx:if="{{available && (enabled || recoveryEnabled) && payment.status === 'pending'}}" disabled="{{busy}}" bindtap="cancel">关闭未付款验收单</button>
 </view>

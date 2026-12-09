@@ -88,3 +88,18 @@ test('signed bill metadata cannot redirect private authorization to another host
   const f=fixture(t,()=>({download_url:'https://example.com/v3/billdownload/file?token=synthetic',hash_type:'SHA1',hash_value:'0'.repeat(40)}));
   await assert.rejects(f.provider.downloadTradeBill('2026-10-15'),/metadata/);assert.equal(f.calls.length,1);
 });
+test('fund statement download checks the account type and uses the same signed download', async t => {
+  const bytes = Buffer.from('synthetic fund statement\n');
+  const downloadUrl = 'https://api.mch.weixin.qq.com/v3/bill/downloadurl?token=synthetic';
+  const f = fixture(t, url => url === downloadUrl ? new Response(bytes) : {
+    download_url: downloadUrl,
+    hash_type: 'SHA1', hash_value: crypto.createHash('sha1').update(bytes).digest('hex')
+  });
+  await assert.rejects(f.provider.downloadFundflowBill('2026-10-15', 'unknown'), /account type/);
+  assert.equal(f.calls.length, 0);
+  const result = await f.provider.downloadFundflowBill('2026-10-15', 'BASIC');
+  assert.equal(f.calls[0].url, 'https://api.mch.weixin.qq.com/v3/bill/fundflowbill?bill_date=2026-10-15&account_type=BASIC');
+  assert.equal(f.calls[1].url, downloadUrl);
+  assert.ok(f.calls.every(call => call.options.method === 'GET'));
+  assert.deepEqual(result.bytes, bytes);
+});

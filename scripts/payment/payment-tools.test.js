@@ -1,11 +1,11 @@
 const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto');
-const {reconcileBill,yuanToFen}=require('./reconcile-bill');
+const {reconcileBill,reconcileBills,yuanToFen}=require('./reconcile-bill');
 const header='交易时间,公众账号ID,商户号,微信订单号,商户订单号,交易状态,货币种类,订单金额,商户退款单号,微信退款单号,申请退款金额,退款状态';
 function input(rows) {
   const bytes=Buffer.from(header+'\n'+rows.join('\n')+'\n');
   return {bytes,hashValue:crypto.createHash('sha1').update(bytes).digest('hex'),billDate:'2026-10-15',mchId:'123456',appId:'wxapp',
     payments:[{_id:'p',provider:'wechat',appId:'wxapp',mchId:'123456',status:'success',outTradeNo:'P1',transactionId:'wx1',amountFen:20000,paidAt:'2026-10-15T00:00:00Z'}],
-    refunds:[{paymentId:'p',outRefundNo:'R1',refundId:'wxr1',amountFen:18000,status:'success'}]};
+    refunds:[{paymentId:'p',outRefundNo:'R1',refundId:'wxr1',amountFen:18000,status:'success',wechatAcceptedAt:'2026-10-15T09:00:00+08:00'}]};
 }
 test('official ALL bill rows reconcile order amounts with integer fen and backtick prefixes',()=>{
   const args=input(['`2026-10-15 08:00:00,`wxapp,`123456,`wx1,`P1,`SUCCESS,`CNY,`200.00,`0,`0,`0.00,', '`2026-10-15 09:00:00,`wxapp,`123456,`wx1,`P1,`REFUND,`CNY,`0.00,`R1,`wxr1,`180.00,`SUCCESS']);
@@ -18,6 +18,55 @@ test('digest mismatch and unsupported schema are rejected',()=>{
 test('processing trade-bill refund cannot be treated as final arrival',()=>{
   const args=input(['2026-10-15 08:00:00,wxapp,123456,wx1,P1,SUCCESS,CNY,200.00,0,0,0.00,','2026-10-15 09:00:00,wxapp,123456,wx1,P1,REFUND,CNY,0.00,R1,wxr1,180.00,PROCESSING']);
   assert.ok(reconcileBill(args).issues.some(i=>i.type==='refund_final_status_requires_query'));
+});
+
+const paidRow='2026-10-15 08:00:00,wxapp,123456,wx1,P1,SUCCESS,CNY,200.00,0,0,0.00,';
+const refundRow=day=>`${day} 00:01:00,wxapp,123456,wx1,P1,REFUND,CNY,0.00,R1,wxr1,180.00,SUCCESS`;
+
+test('the correct daily bill must contain each accepted refund linked to the supplied ledger',()=>{
+  const args=input([paidRow]);
+  const result=reconcileBill(args);
+  assert.equal(result.conclusion,'requires_review');
+  assert.deepEqual(result.issues,[{type:'refund_missing_from_bill',number:'R1'}]);
+  assert.equal(result.refundCount,0);
+
+  const anotherMerchant=input([]);
+  anotherMerchant.payments[0].mchId='other';
+  assert.equal(reconcileBill(anotherMerchant).issues.length,0);
+});
+
+test('cross-day reconciliation requires the refund acceptance day even if its final success came later',()=>{
+  const first=input([paidRow]);
+  const refundDay='2026-10-16';
+  const second={...input([refundRow(refundDay)]),billDate:refundDay};
+  const ledger={mchId:first.mchId,appId:first.appId,payments:first.payments,
+    refunds:[{...first.refunds[0],createdAt:'2026-10-15T15:59:00Z',wechatAcceptedAt:'2026-10-15T16:01:00Z',successAt:'2026-10-17T01:00:00+08:00'}]};
+  const missingDay=reconcileBills({...ledger,bills:[first]});
+  assert.deepEqual(missingDay.issues,[{type:'bill_date_not_supplied',billDate:refundDay}]);
+  assert.equal(missingDay.conclusion,'requires_review');
+
+  const emptySecond={...input([]),billDate:refundDay};
+  const missingRow=reconcileBills({...ledger,bills:[first,emptySecond]});
+  assert.deepEqual(missingRow.issues,[{type:'refund_missing_from_bill',number:'R1',billDate:refundDay}]);
+
+  const complete=reconcileBills({...ledger,bills:[first,second]});
+  assert.equal(complete.conclusion,'matched_supplied_ledger');
+  assert.deepEqual(complete.requiredBillDates,['2026-10-15','2026-10-16']);
+  assert.equal(complete.paymentCount,1);
+  assert.equal(complete.refundCount,1);
+});
+
+test('missing acceptance date stays unresolved and a conflicting refund row does not prove a match',()=>{
+  const unknown=input([paidRow]);
+  unknown.refunds[0].wechatAcceptedAt=undefined;
+  unknown.refunds[0].successAt='2026-10-15T10:00:00+08:00';
+  assert.deepEqual(reconcileBill(unknown).issues,[{type:'refund_bill_date_unverified',number:'R1'}]);
+
+  const conflicting=input([paidRow,refundRow('2026-10-15').replace(',wx1,',',other-wx-order,')]);
+  conflicting.refunds[0].wechatAcceptedAt='2026-10-16T00:01:00+08:00';
+  const issues=reconcileBill(conflicting).issues;
+  assert.ok(issues.some(issue=>issue.type==='refund_mismatch'));
+  assert.ok(issues.some(issue=>issue.type==='refund_bill_date_mismatch'));
 });
 
 const {checkConfig}=require('./check-config');

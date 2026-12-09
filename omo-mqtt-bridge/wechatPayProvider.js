@@ -61,6 +61,34 @@ function createWechatPayProvider({ env = process.env, fetchImpl = globalThis.fet
     if (!response.ok) { const error = new Error('WeChat Pay request rejected'); error.code = parsed.code || 'WECHAT_PAY_ERROR'; error.requestId = response.headers.get('request-id'); error.status = response.status; throw error; }
     return parsed;
   }
+  function validateBillDate(billDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(billDate)) throw new Error('Invalid bill date');
+  }
+  function tradeBillPath(billDate) {
+    validateBillDate(billDate);
+    return `/v3/bill/tradebill?bill_date=${billDate}&bill_type=ALL`;
+  }
+  async function downloadBill(billDate, requestPath) {
+    const metadata = await request('GET', requestPath);
+    const download = new URL(metadata.download_url);
+    const downloadPaths = ['/v3/billdownload/file', '/v3/bill/downloadurl'];
+    if (download.origin !== 'https://api.mch.weixin.qq.com' || !downloadPaths.includes(download.pathname) ||
+        download.username || download.password || download.hash || !download.searchParams.get('token') ||
+        [...download.searchParams.keys()].length !== 1 || metadata.hash_type !== 'SHA1' ||
+        !/^[a-fA-F0-9]{40}$/.test(metadata.hash_value)) throw new Error('Invalid signed bill metadata');
+    const path = download.pathname + download.search;
+    const response = await fetchImpl(download.href, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(15000),
+      headers: { Authorization: authorization('GET', path), 'Wechatpay-Serial': publicKeyId } });
+    if (!response.ok) throw new Error('Bill download failed');
+    // Bill downloads have no response signature. Verify against the signed API metadata instead.
+    const reader = response.body.getReader(), chunks = []; let length = 0;
+    try {
+      while (true) { const { value, done } = await reader.read(); if (done) break; length += value.length; if (length > 32 * 1024 * 1024) throw new Error('Bill too large'); chunks.push(Buffer.from(value)); }
+    } catch (err) { await reader.cancel(); throw err; }
+    const bytes = Buffer.concat(chunks);
+    if (crypto.createHash('sha1').update(bytes).digest('hex') !== metadata.hash_value.toLowerCase()) throw new Error('Bill digest mismatch');
+    return { billDate, hashType: 'SHA1', hashValue: metadata.hash_value.toLowerCase(), bytes };
+  }
   return {
     enabled: true, appId, mchId,
     createJsapi: ({ outTradeNo, amountFen, openid, description, expiresAt }) => request('POST', '/v3/pay/transactions/jsapi', {
@@ -76,24 +104,14 @@ function createWechatPayProvider({ env = process.env, fetchImpl = globalThis.fet
         notify_url: refundNotifyUrl, amount: { refund: amountFen, total: totalFen, currency: 'CNY' } });
     },
     queryRefund: outRefundNo => request('GET', `/v3/refund/domestic/refunds/${identifier(outRefundNo)}`),
-    applyTradeBill: billDate => { if (!/^\d{4}-\d{2}-\d{2}$/.test(billDate)) throw new Error('Invalid bill date'); return request('GET', `/v3/bill/tradebill?bill_date=${billDate}&bill_type=ALL`); },
+    applyTradeBill: billDate => request('GET', tradeBillPath(billDate)),
     async downloadTradeBill(billDate) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(billDate)) throw new Error('Invalid bill date');
-      const metadata = await request('GET', `/v3/bill/tradebill?bill_date=${billDate}&bill_type=ALL`);
-      const download = new URL(metadata.download_url);
-      if (download.origin !== 'https://api.mch.weixin.qq.com' || download.pathname !== '/v3/billdownload/file' || download.username || download.password || download.hash || !download.searchParams.get('token') || [...download.searchParams.keys()].some(key => key !== 'token') || metadata.hash_type !== 'SHA1' || !/^[a-fA-F0-9]{40}$/.test(metadata.hash_value)) throw new Error('Invalid signed bill metadata');
-      const path = download.pathname + download.search;
-      const response = await fetchImpl(download.href, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(15000),
-        headers: { Authorization: authorization('GET', path), 'Wechatpay-Serial': publicKeyId } });
-      if (!response.ok) throw new Error('Bill download failed');
-      // Bill downloads have no response signature. Verify against the signed API metadata instead.
-      const reader = response.body.getReader(), chunks = []; let length = 0;
-      try {
-        while (true) { const { value, done } = await reader.read(); if (done) break; length += value.length; if (length > 32 * 1024 * 1024) throw new Error('Bill too large'); chunks.push(Buffer.from(value)); }
-      } catch (err) { await reader.cancel(); throw err; }
-      const bytes = Buffer.concat(chunks);
-      if (crypto.createHash('sha1').update(bytes).digest('hex') !== metadata.hash_value.toLowerCase()) throw new Error('Bill digest mismatch');
-      return { billDate, hashType: 'SHA1', hashValue: metadata.hash_value.toLowerCase(), bytes };
+      return downloadBill(billDate, tradeBillPath(billDate));
+    },
+    async downloadFundflowBill(billDate, accountType) {
+      validateBillDate(billDate);
+      if (!['BASIC', 'OPERATION', 'FEES'].includes(accountType)) throw new Error('Invalid fundflow account type');
+      return downloadBill(billDate, `/v3/bill/fundflowbill?bill_date=${billDate}&account_type=${accountType}`);
     },
     buildClientPayment(prepayId) {
       if (!/^\w{1,128}$/.test(prepayId || '')) throw new Error('Invalid prepay ID');

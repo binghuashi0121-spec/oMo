@@ -8,12 +8,18 @@ async function notificationDeadline(operation) {
   } finally { clearTimeout(timer); }
 }
 
-function registerPaymentGateway(app, { service, provider, identityVerifier, acceptanceOnly = false }) {
+function registerPaymentGateway(app, { service, provider, identityVerifier, acceptanceOnly = false,
+  acceptanceRpcOnly = false, acceptancePreflightEnabled = () => false }) {
   const respond = (res, req, data) => res.status(200).json({ code: 0, msg: 'ok', data, requestId: req.requestId });
   const handler = action => async (req, res) => {
     if (acceptanceOnly && !service.processingEnabled) {
-      if (req.path.endsWith('/acceptance/config')) return respond(res, req, service.acceptanceConfig());
+      if (req.path.endsWith('/acceptance/config')) return respond(res, req, {
+        ...service.acceptanceConfig(), ...(acceptanceRpcOnly ? { checkoutPreflight: acceptancePreflightEnabled() } : {})
+      });
       return res.status(503).json({ code: 'PAYMENT_DISABLED', msg: '收款未开启' });
+    }
+    if (acceptanceOnly && acceptanceRpcOnly) {
+      return res.status(401).json({ code: 'PAYMENT_IDENTITY_REQUIRED', msg: '请从新版验收页确认付款身份' });
     }
     const identity = getTrustedCloudBaseIdentity(req);
     if (!identity || (provider.enabled && identity.appid !== provider.appId)) return res.status(401).json({ code: 'PAYMENT_IDENTITY_REQUIRED', msg: '请从已关联的小程序登录后操作' });
