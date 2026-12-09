@@ -1,0 +1,34 @@
+<view class="simulation-page">
+  <view wx:if="{{blockReason}}" class="simulation-card">
+    <text class="status-message" aria-role="alert">{{blockedText}}</text>
+    <button wx:if="{{blockReason === 'login'}}" class="action action-primary" bindtap="backToLogin">返回首页登录</button>
+    <navigator wx:elif="{{blockReason === 'verification'}}" class="action action-secondary" url="/pages/shouye2/shouye2" open-type="reLaunch">返回首页</navigator>
+  </view>
+
+  <block wx:else>
+    <view class="simulation-card">
+      <text class="card-title">本批模拟订单</text>
+      <view wx:if="{{order}}">
+        <view class="order-field">
+          <text class="field-label">订单号</text>
+          <text class="field-value" user-select="true">{{order.orderNo}}</text>
+        </view>
+        <view class="order-field">
+          <text class="field-label">车辆编号</text>
+          <text class="field-value">{{order.vehicleId}}</text>
+        </view>
+        <view class="order-field">
+          <text class="field-label">{{stateConfirmed ? '状态' : '上次确认状态'}}</text>
+          <text class="status-value" aria-live="polite">{{order.statusText}}</text>
+        </view>
+      </view>
+      <text wx:else class="status-message" aria-live="polite">{{pending ? '正在读取订单…' : stateConfirmed ? '本批还没有订单。' : '订单状态待确认。'}}</text>
+    </view>
+
+    <text wx:if="{{error}}" class="error-message" aria-role="alert">{{error}}</text>
+    <button class="action action-primary" bindtap="createOrder" loading="{{pending === 'create'}}" disabled="{{!!pending || !stateConfirmed || !!order}}">{{pending === 'create' ? '正在创建…' : '创建模拟订单'}}</button>
+    <button class="action action-secondary" bindtap="readOrder" loading="{{pending === 'read'}}" disabled="{{!!pending}}">{{pending === 'read' ? '正在刷新…' : '刷新订单状态'}}</button>
+    <button wx:if="{{order.status === 'waiting_pickup'}}" class="action action-cancel" bindtap="cancelOrder" loading="{{pending === 'cancel'}}" disabled="{{!!pending || !stateConfirmed}}">{{pending === 'cancel' ? '正在取消…' : '取消本批订单'}}</button>
+    <text wx:if="{{order.status === 'cancelled'}}" class="status-message">本批模拟订单已结束。</text>
+  </block>
+</view>

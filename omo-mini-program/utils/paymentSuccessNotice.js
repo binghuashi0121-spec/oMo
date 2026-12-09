@@ -1,4 +1,5 @@
 const { canEnterTrip } = require('./paymentFlow');
+const { isReservedSimulationVehicleId } = require('./simulationContext');
 
 // Display-only handoff. Never persisted as payment evidence or used to permit travel.
 const SEEN_KEY = 'omoPaymentSuccessNoticeSeen';
@@ -9,7 +10,7 @@ function eligible(payment) {
   const vehicle = trip.ugvID || trip.vehicleId;
   if (!vehicle || (payment.ugvID && payment.ugvID !== vehicle)) return false;
   return ![payment, trip].some(value => value.isSimulation || value.simulation || value.isMock ||
-    value.ugvID === 'OMO_SIM_0001' || value.vehicleId === 'OMO_SIM_0001');
+    isReservedSimulationVehicleId(value.ugvID) || isReservedSimulationVehicleId(value.vehicleId));
 }
 
 function createPaymentSuccessNotice({ now = Date.now } = {}) {

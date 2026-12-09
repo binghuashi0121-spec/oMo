@@ -1,11 +1,11 @@
 const SESSION_DURATION = 12 * 60 * 60 * 1000; // 12 hours
 const SESSION_EXPIRED_NOTICE_KEY = 'session_expired_notice';
-const { detectEnvVersion, resolveRuntimeEnvironment } = require('./config/environments');
+const { detectRuntimeEnvironment } = require('./config/environments');
 
 App({
   onLaunch() {
     try {
-      const runtimeEnvironment = resolveRuntimeEnvironment(detectEnvVersion());
+      const runtimeEnvironment = detectRuntimeEnvironment(wx);
       Object.assign(this.globalData, {
         environmentReady: true,
         environmentName: runtimeEnvironment.name,
@@ -96,8 +96,11 @@ App({
     const loginTime = wx.getStorageSync('loginTime');
     const now = Date.now();
     const isExpired = Boolean(flag && loginTime && now - loginTime >= SESSION_DURATION);
+    const phoneSessionRequired = this.globalData.cloudEnvId === 'omo-new-staging-d8fzvpuu8a129872';
+    const providerMatches = !phoneSessionRequired || (wx.getStorageSync('loginProvider') === 'wechat_phone' &&
+      typeof wx.getStorageSync('token') === 'string' && /^session_[a-f0-9]{64}$/.test(wx.getStorageSync('token')));
 
-    if (flag && loginTime && now - loginTime < SESSION_DURATION) {
+    if (providerMatches && flag && loginTime && now - loginTime < SESSION_DURATION) {
       this.globalData.isLoggedIn = true;
       this.globalData.lastLogoutReason = '';
       const userInfo = wx.getStorageSync('userInfo');
@@ -130,12 +133,14 @@ App({
     const shouldNotifyExpired = reason === 'expired';
     this.globalData.isLoggedIn = false;
     this.globalData.userInfo = null;
+    this.globalData.phaseOneDbVerified = false;
     this.globalData.lastLogoutReason = reason;
     this.globalData.sessionExpiredNotice = shouldNotifyExpired;
     wx.removeStorageSync('isLoggedIn');
     wx.removeStorageSync('loginTime');
     wx.removeStorageSync('user_phone');
     wx.removeStorageSync('token');
+    wx.removeStorageSync('loginProvider');
     wx.removeStorageSync('userInfo');
     wx.removeStorageSync('guest_token');
     wx.removeStorageSync('openid');

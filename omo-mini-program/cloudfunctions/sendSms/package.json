@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "dependencies": {
+    "tencentcloud-sdk-nodejs-sms": "4.1.354",
     "wx-server-sdk": "4.0.2"
   }
 }

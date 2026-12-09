@@ -1,3 +1,5 @@
+const { usesWechatPhoneLogin } = require('../../utils/miniProgramIdentity');
+
 const PHONE_PATTERN = /^1\d{10}$/;
 const CODE_PATTERN = /^\d{4,6}$/;
 const {
@@ -8,6 +10,7 @@ const {
 
 Page({
   data: {
+    useWechatPhoneLogin: false,
     phone: '',
     code: '',
     countdown: 0,
@@ -15,6 +18,12 @@ Page({
     focusCode: false,
     sendingCode: false,
     submittingLogin: false
+  },
+
+  onLoad() {
+    if (!usesWechatPhoneLogin(wx)) return;
+    this.setData({ useWechatPhoneLogin: true });
+    wx.reLaunch({ url: '/pages/shouye2/shouye2' });
   },
 
   onShareAppMessage() {

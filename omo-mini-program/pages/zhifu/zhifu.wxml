@@ -8,7 +8,7 @@
   </view>
   <view class="deposit-content">
     <view class="deposit-summary omo-panel">
-      <view class="deposit-amount"><text class="deposit-label">应预付</text><text class="deposit-value">￥{{deposit}}</text></view>
+      <view class="deposit-amount"><text class="deposit-label">应预付</text><text class="deposit-value">￥{{isSimulation ? '0.00' : deposit}}</text></view>
       <image class="deposit-vehicle" src="../../pictures/zhifu_pay/car_model.png" mode="aspectFit" />
       <text class="deposit-caption">智能漫游车</text>
     </view>

@@ -1,3 +1,5 @@
+const { isReservedSimulationVehicleId } = require('./simulationContext');
+
 let paymentIdentityCache = null;
 async function paymentIdentityHeader(mandatory) {
   const env = getContainerEnv();
@@ -117,12 +119,18 @@ async function callBridge(options = {}) {
 
   let storedTrip = null;
   try { storedTrip = wx.getStorageSync('currentTripInfo'); } catch {}
+  const phaseOne = getContainerEnv() === 'omo-new-staging-d8fzvpuu8a129872';
+  let phaseOneToken = '';
+  if (phaseOne) try { phaseOneToken = wx.getStorageSync('token'); } catch {}
   const financial = String(path || '').startsWith('/payment/') && path !== '/payment/config';
   const realTripOperation = storedTrip?.paymentProvider === 'wechat' && (String(path || '').startsWith('/trip/') || path === '/sendCommand' || path === '/vehicleStatus');
   const tripOperation = ['/trip/start', '/trip/end', '/trip/cancel', '/trip/runtime', '/sendCommand', '/vehicleStatus'].includes(path);
-  const simulation = data?.ugvID === 'OMO_SIM_0001' || storedTrip?.ugvID === 'OMO_SIM_0001';
+  const simulation = isReservedSimulationVehicleId(data?.ugvID) || isReservedSimulationVehicleId(storedTrip?.ugvID);
   const readTrip = ['/trip/active', '/trip/detail', '/trips/completed'].includes(path);
-  const identityHeaders = financial || realTripOperation || readTrip || (tripOperation && !simulation) ? await paymentIdentityHeader(financial || realTripOperation) : {};
+  const identityHeaders = phaseOne && /^session_[a-f0-9]{64}$/.test(phaseOneToken || '')
+    ? { 'x-omo-phase1-session': phaseOneToken }
+    : !phaseOne && (financial || realTripOperation || readTrip || (tripOperation && !simulation))
+      ? await paymentIdentityHeader(financial || realTripOperation) : {};
 
   return new Promise((resolve, reject) => {
     const app = getApp();

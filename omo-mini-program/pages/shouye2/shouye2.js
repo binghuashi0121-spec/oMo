@@ -1,6 +1,9 @@
 const { parsePosition } = require('../../utils/vehiclePosition');
 const { convertGcj02ToWgs84 } = require('../../utils/vehicleControl');
 const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
+const { usesWechatPhoneLogin } = require('../../utils/miniProgramIdentity');
+const { canUseSimulation, isOumouPreview, simulationVehicleId } = require('../../utils/simulationContext');
+const WECHAT_PHONE_LOGIN_FUNCTION = 'loginWithPhonePg';
 const VEHICLE_UGV_ID = 'AB101';
 const VEHICLE_POLL_INTERVAL_MS = 1000;
 const VEHICLE_POLL_MAX_BACKOFF_MS = 30000;
@@ -255,6 +258,7 @@ function pickHomepageVehicle(vehicles, centerLat, centerLng, preferredUgvID) {
 Page({
   data: {
     isLoggedIn: false,
+    useWechatPhoneLogin: false,
     showLoginMask: false,
     loginLoading: false,
     suspendedTrip: null,
@@ -276,10 +280,15 @@ Page({
   onShareAppMessage() {
     return {};
   },
-  onLoad() {
+  onLoad({ promptLogin } = {}) {
     const app = getApp();
-    this.setData({ simulationAvailable: Boolean(app?.globalData?.cloudEnvId === 'omo-platform-staging-d5a30d0fd8f' && app?.globalData?.envVersion !== 'release') });
-    this.getUserLocation();
+    const useWechatPhoneLogin = usesWechatPhoneLogin(wx);
+    this._openWechatLoginOnShow = useWechatPhoneLogin && promptLogin === '1';
+    this.setData({
+      useWechatPhoneLogin,
+      simulationAvailable: canUseSimulation(app)
+    });
+    if (!useWechatPhoneLogin) this.getUserLocation();
   },
 
   async prepareSimulation() {
@@ -293,7 +302,7 @@ Page({
       const wgs84 = convertGcj02ToWgs84(point.latitude, point.longitude);
       wx.setStorageSync('lastPickupLocation', { latitude: point.latitude, longitude: point.longitude, wgs84Latitude: wgs84.latitude, wgs84Longitude: wgs84.longitude });
       wx.setStorageSync('lastPickupLocationName', '手机附近模拟上车点');
-      this.setData({ mapLatitude: point.latitude, mapLongitude: point.longitude, trackedUgvID: 'OMO_SIM_0001' });
+      this.setData({ mapLatitude: point.latitude, mapLongitude: point.longitude, trackedUgvID: simulationVehicleId(getApp()) });
       this.loadVehicles(point.latitude, point.longitude);
       wx.showToast({ title: '模拟车辆已就绪', icon: 'success' });
     } catch (error) {
@@ -759,7 +768,10 @@ Page({
     this.cancelLoginNavigation();
     const app = getApp();
     const isLoggedIn = app.isLoggedIn();
-    this.setData({ isLoggedIn, showLoginMask: false, loginLoading: false });
+    const loginLoading = this._wechatPhonePending === true;
+    const showLoginMask = !isLoggedIn && (this._openWechatLoginOnShow === true || (loginLoading && this.data.showLoginMask));
+    this._openWechatLoginOnShow = false;
+    this.setData({ isLoggedIn, showLoginMask, loginLoading, simulationAvailable: canUseSimulation(app) });
 
     this.stopVehicleStatusPolling();
 
@@ -768,6 +780,7 @@ Page({
       return;
     }
 
+    if (isOumouPreview(app) && !app.globalData.phaseOneDbVerified) this.checkWechatTargetRead();
     this.refreshSuspendedTrip();
   },
 
@@ -986,6 +999,9 @@ Page({
       });
     });
   },
+  onHomeBackgroundTap() {
+    if (!this.data.useWechatPhoneLogin) this.onFirstTapAnywhere();
+  },
   onFirstTapAnywhere() {
     const app = getApp();
     if (app.isLoggedIn()) return;
@@ -999,7 +1015,86 @@ Page({
     if (this._loginNavigationActive) wx.hideLoading();
     this._loginNavigationActive = false;
   },
+  onDismissWechatLogin() {
+    if (!this._wechatPhonePending) this.setData({ showLoginMask: false });
+  },
+  async onWechatPhoneNumber(event) {
+    const app = getApp();
+    if (!this.data.useWechatPhoneLogin || !isOumouPreview(app) || this._wechatPhonePending) return;
+    const code = event?.detail?.code;
+    if (!code) {
+      this.onDismissWechatLogin();
+      return;
+    }
+    this._wechatPhonePending = true;
+    this.setData({ loginLoading: true });
+    let persistingSession = false;
+    try {
+      const response = await wx.cloud.callFunction({ name: WECHAT_PHONE_LOGIN_FUNCTION,
+        config: { env: app.globalData.cloudEnvId }, data: { action: 'wechatPhoneLogin', code } });
+      const result = response?.result;
+      if (result?.code !== 0 || !/^session_[a-f0-9]{64}$/.test(result?.data?.token || '') || !result?.data?.userInfo?._id) {
+        throw Object.assign(new Error('Invalid login response'), {
+          errCode: result?.code,
+          requestId: response?.requestID ?? response?.requestId
+        });
+      }
+      persistingSession = true;
+      wx.setStorageSync('token', result.data.token);
+      wx.setStorageSync('loginProvider', 'wechat_phone');
+      wx.removeStorageSync('guest_token');
+      app.setLoggedIn(true, result.data.userInfo);
+      persistingSession = false;
+      this.setData({ isLoggedIn: true, showLoginMask: false });
+      const readable = await this.checkWechatTargetRead();
+      const title = readable ? '登录和目标库读取通过' : app.isLoggedIn() ? '已登录，目标库待验证' : '暂时无法登录，请稍后重试';
+      wx.showToast({ title, icon: readable ? 'success' : 'none' });
+    } catch (error) {
+      if (persistingSession) {
+        try { app.logout('invalid'); } catch { /* Keep the guest UI when local storage is unavailable. */ }
+      }
+      this.setData({ isLoggedIn: false, showLoginMask: false });
+      if (app.globalData.envVersion === 'develop') {
+        const detail = String(error?.errMsg || error?.message || '');
+        const errCode = Number(/errCode\s*[:=]\s*(-?\d+)\b/i.exec(detail)?.[1] ?? error?.errCode);
+        const requestId = error?.requestID ?? error?.requestId ?? /request\s*id\s*[:=]\s*([a-z\d-]+)\b/i.exec(detail)?.[1];
+        const callId = /\bcallId\s*[:=]\s*(\d{13}-0\.\d{2,18})\b/i.exec(detail)?.[1];
+        console.warn('[wechat-phone-login] 调用失败', {
+          errCode: Number.isSafeInteger(errCode) ? errCode : undefined,
+          requestId: typeof requestId === 'string' && /^(?=.*[a-f])[0-9a-f-]{8,64}$/i.test(requestId) ? requestId : undefined,
+        callId
+        });
+      }
+      wx.showToast({ title: '暂时无法登录，请稍后重试', icon: 'none' });
+    } finally {
+      this._wechatPhonePending = false;
+      this.setData({ loginLoading: false });
+    }
+  },
+  async checkWechatTargetRead() {
+    const app = getApp();
+    const token = wx.getStorageSync('token');
+    if (!isOumouPreview(app) || !/^session_[a-f0-9]{64}$/.test(token || '')) return false;
+    let verified = false;
+    try {
+      const { result } = await wx.cloud.callFunction({ name: WECHAT_PHONE_LOGIN_FUNCTION,
+        config: { env: app.globalData.cloudEnvId }, data: { action: 'wechatPhaseOneRead', token } });
+      verified = result?.code === 0 && result.data?.purpose === 'phase1-login-acceptance';
+      if (result?.code === 401 && wx.getStorageSync('token') === token) {
+        app.logout('expired');
+        this.setData({ isLoggedIn: false, simulationAvailable: false });
+      }
+    } catch {
+      // A transport failure cannot establish that the protected data is readable.
+    }
+    if (wx.getStorageSync('token') !== token) return false;
+    app.globalData.phaseOneDbVerified = verified;
+    this.setData({ simulationAvailable: canUseSimulation(app) });
+    return verified;
+  },
+  blockWechatLoginTouch() {},
   onRequireLoginTap() {
+    if (this.data.useWechatPhoneLogin) return;
     const app = getApp();
     if (app.isLoggedIn()) {
       this.cancelLoginNavigation();

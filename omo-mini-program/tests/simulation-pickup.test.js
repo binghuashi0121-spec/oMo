@@ -13,6 +13,10 @@ test('virtual pickup is restricted to the exact simulation vehicle and test envi
   assert.equal(isSimulationVehicle('OMO_0008', app), false);
   assert.equal(isSimulationVehicle('OMO_SIM_0001', { globalData: { ...app.globalData, envVersion: 'release' } }), false);
   assert.equal(simulationPickup({ data: { simulation: false, ugvID: 'OMO_SIM_0001', simulationPickup: pickup } }), null);
+  const company = { globalData: { cloudEnvId: 'omo-new-staging-d8fzvpuu8a129872', envVersion: 'develop', phaseOneDbVerified: true } };
+  assert.equal(isSimulationVehicle('OMO_SIM_PHASE1_0001', company), true);
+  assert.equal(isSimulationVehicle('OMO_SIM_0001', company), false);
+  assert.equal(simulationPickup({ simulation: true, ugvID: 'OMO_SIM_PHASE1_0001', simulationPickup: pickup }, company), pickup);
 });
 
 test('waiting simulator uses its server scene even when local scenic pickup is in another city', () => {

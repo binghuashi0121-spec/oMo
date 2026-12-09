@@ -1,13 +1,31 @@
 // cloudfunctions/loginWithPhone/index.js
 const cloud = require('wx-server-sdk')
+const { loginWithTencentCode, readPhaseOneLoginSmoke, usesTencentSms } = require('./tencentPhoneLogin');
+const { loginWithWechatPhone, readWechatPhaseOne } = require('./wechatPhoneLogin');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 
 exports.main = async (event, context) => {
-  const { phone, code } = event;
   const wxContext = cloud.getWXContext()
-  const currentOpenid = String(wxContext.OPENID || '').trim();
   const db = cloud.database();
+  if (event?.action === 'wechatPhoneLogin') {
+    return loginWithWechatPhone({ db, context: wxContext, code: event.code, env: process.env,
+      redeemPhoneCode: code => cloud.openapi.phonenumber.getPhoneNumber({ code }) });
+  }
+  if (event?.action === 'wechatPhaseOneRead') {
+    return readWechatPhaseOne({ db, context: wxContext, token: event.token });
+  }
+  if (usesTencentSms(wxContext, process.env)) {
+    if (event?.action === 'phase1SmokeRead') {
+      return readPhaseOneLoginSmoke({ db, context: wxContext, token: event.token });
+    }
+    return loginWithTencentCode({
+      db, context: wxContext, phone: event?.phone, code: event?.code,
+      deviceInfo: event?.deviceInfo, env: process.env
+    });
+  }
+  const { phone, code } = event;
+  const currentOpenid = String(wxContext.OPENID || '').trim();
   const _ = db.command;
 
   // 1. 参数校验

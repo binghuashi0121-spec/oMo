@@ -249,6 +249,9 @@ Page(withNavigationLayout({
       const serverTripId = serverTrip && serverTrip.tripId ? String(serverTrip.tripId).trim() : '';
       const serverTripStatus = serverTrip && serverTrip.status ? String(serverTrip.status).trim() : '';
       const serverUgvID = serverTrip ? String(serverTrip.ugvID || serverTrip.vehicleId || '').trim() : '';
+      if (serverTripId === tripId && isSimulationVehicle(serverUgvID) && typeof serverTrip.orderNo === 'string') {
+        this.setData({ simulationOrderNo: serverTrip.orderNo });
+      }
 
       this.logTripContext('validateWaitingTripOwnership', {
         serverTripId,

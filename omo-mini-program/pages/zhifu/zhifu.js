@@ -1,6 +1,6 @@
 const { paymentSuccessNotice } = require('../../utils/paymentSuccessNotice');
 const { withNavigationLayout } = require('../../utils/navigationLayout');
-const { isSimulationVehicle } = require('../../utils/simulationContext');
+const { isReservedSimulationVehicleId, isOumouPreview, isSimulationVehicle } = require('../../utils/simulationContext');
 const { createPaymentFlow, canEnterTrip, paymentStatusText } = require('../../utils/paymentFlow');
 const { buildModeCommand } = require('../../utils/vehicleControl');
 const { callBridge, isBridgeSuccess } = require('../../utils/bridgeApi');
@@ -31,6 +31,10 @@ function getStoredTripInfo() {
   return shibinghuaTrip && shibinghuaTrip.tripId ? shibinghuaTrip : null;
 }
 
+function isPhaseOnePreview() {
+  return typeof getApp === 'function' && isOumouPreview(getApp());
+}
+
 Page(withNavigationLayout({
   data: {
     deposit: '200.00',
@@ -55,11 +59,17 @@ Page(withNavigationLayout({
   },
 
   onClick() {
-    if (!isSimulationVehicle(this.data.ugvID)) return this.payRealDeposit();
+    if (!isSimulationVehicle(this.data.ugvID)) {
+      if (isReservedSimulationVehicleId(this.data.ugvID) || isPhaseOnePreview()) {
+        wx.showToast({ title: '当前验证仅支持已准备的模拟车', icon: 'none' });
+        return;
+      }
+      return this.payRealDeposit();
+    }
     if (this._unlockSubmitting) return;
 
     this._unlockSubmitting = true;
-    wx.showLoading({ title: '支付中...' });
+    wx.showLoading({ title: '创建模拟订单' });
 
     setTimeout(() => {
       if (this.data.ugvID) {
@@ -80,7 +90,7 @@ Page(withNavigationLayout({
   },
 
   async onShow() {
-    if (!this.data.ugvID || isSimulationVehicle(this.data.ugvID) || this._payBusy) return;
+    if (!this.data.ugvID || isReservedSimulationVehicleId(this.data.ugvID) || isPhaseOnePreview() || this._payBusy) return;
     try {
       const payment = await this.paymentFlow().recover();
       if (!payment) return;
@@ -90,7 +100,7 @@ Page(withNavigationLayout({
   },
 
   async payRealDeposit() {
-    if (this._payBusy) return;
+    if (this._payBusy || isReservedSimulationVehicleId(this.data.ugvID) || isPhaseOnePreview()) return;
     this._payBusy = true;
     wx.showLoading({ title: '确认支付状态', mask: true });
     try {
@@ -299,6 +309,7 @@ Page(withNavigationLayout({
 
       wx.setStorageSync('currentTripInfo', {
         tripId: shibinghuaPayload.tripId,
+        orderNo: shibinghuaPayload.orderNo,
         runtimeId: shibinghuaPayload.runtimeId,
         vehicleId: shibinghuaResolvedUgvID,
         ugvID: shibinghuaResolvedUgvID,
@@ -336,7 +347,7 @@ Page(withNavigationLayout({
 
   async onClick_1() {
     if (this._payBusy) return;
-    if (isSimulationVehicle(this.data.ugvID)) { wx.navigateBack(); return; }
+    if (isReservedSimulationVehicleId(this.data.ugvID) || isPhaseOnePreview()) { wx.navigateBack(); return; }
     this._payBusy = true;
     try {
       const payment = await this.paymentFlow().cancel();

@@ -72,7 +72,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, .el-menu-item:focu
 .brand-mark { display: flex; }
 .brand-logo { display: block; object-fit: contain; object-position: left center; }
 .nav-menu { flex: 1; border-right: 0 !important; background: transparent !important; }
-.sidebar-foot { display: grid; gap: 12px; }
+.sidebar-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .environment-card strong { display: flex; align-items: center; gap: 7px; }
 .environment-card strong i { width: 6px; height: 6px; border-radius: 50%; }
 .user-button { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }

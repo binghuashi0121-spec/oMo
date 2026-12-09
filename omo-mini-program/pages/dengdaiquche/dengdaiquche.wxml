@@ -37,6 +37,7 @@
   <view class="bottom-panel">
     <view class="content-card">
       <text class="status-text">{{statusText}}</text>
+      <text wx:if="{{simulationOrderNo}}" class="info-value">测试订单号 {{simulationOrderNo}}</text>
       <view class="info-grid">
         <view class="info-column">
           <text class="info-label">预计到达</text>

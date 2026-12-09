@@ -1,14 +1,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { registerStagingSimulation, simulationEnabled, SIM_ID, STAGING_ENV } = require('../stagingSimulation');
+const { registerStagingSimulation, simulationEnabled, SIM_ID, PHASE_ONE_SIM_ID, STAGING_ENV } = require('../stagingSimulation');
 const { registerTripGatewayRoutes } = require('../tripGateway');
 const { convertGcj02ToWgs84, convertWgs84ToGcj02 } = require('../../omo-mini-program/utils/vehicleControl');
+const { createHash } = require('node:crypto');
 
-function fixture(sdkStyle = false) {
+function fixture(sdkStyle = false, env = { TCB_ENV: STAGING_ENV }) {
   if (sdkStyle) require('../node_modules/@cloudbase/database/dist/commonjs');
   const collectionTransaction = sdkStyle && typeof require('../node_modules/@cloudbase/database/dist/commonjs/transaction')
     .Transaction.prototype.collection === 'function';
-  const tables = { scenic_areas: {}, vehicles: {}, trips: {}, trip_runtime: {}, trip_settlements: {}, financial_adjustments: {} };
+  const tables = { scenic_areas: {}, vehicles: {}, trips: {}, trip_runtime: {}, trip_settlements: {}, financial_adjustments: {}, User: {}, Session: {} };
   let serial = 0;
   let failCommit = false;
   function update(row, values) {
@@ -123,10 +124,10 @@ function fixture(sdkStyle = false) {
   let middleware;
   const routes = {};
   const app = { use(fn) { middleware = fn; }, get(path, fn) { routes[`GET ${path}`] = fn; }, post(path, fn) { routes[`POST ${path}`] = fn; } };
-  registerStagingSimulation(app, { db, toWgs84: convertGcj02ToWgs84, toGcj02: convertWgs84ToGcj02, env: { TCB_ENV: STAGING_ENV } });
+  registerStagingSimulation(app, { db, toWgs84: convertGcj02ToWgs84, toGcj02: convertWgs84ToGcj02, env });
   registerTripGatewayRoutes(app, { db, withTimeout: promise => promise, dbQueryTimeoutMs: 1000, isMqttConnected: () => false });
-  async function request(method, path, data = {}, user = 'test_user_123') {
-    const req = { method, path, body: method === 'POST' ? data : {}, query: method === 'GET' ? data : {}, requestId: 'local-simulation-test', headers: user ? { 'x-wx-env': STAGING_ENV, 'x-wx-source': 'wx_client', 'x-wx-openid': user } : {} };
+  async function request(method, path, data = {}, user = 'test_user_123', extraHeaders = {}) {
+    const req = { method, path, body: method === 'POST' ? data : {}, query: method === 'GET' ? data : {}, requestId: 'local-simulation-test', headers: user ? { 'x-wx-env': env.TCB_ENV, 'x-wx-appid': env.WECHAT_APP_ID || '', 'x-wx-source': 'wx_client', 'x-wx-openid': user, ...extraHeaders } : {} };
     let result;
     const res = { status(code) { this.statusCode = code; return this; }, json(body) { result = body; return this; } };
     await middleware(req, res, async () => { const route = routes[`${method} ${path}`]; if (route) await route(req, res); else result = { realRouteReached: true }; });
@@ -139,6 +140,55 @@ test('simulation is restricted to the exact staging environment and has a kill s
   assert.equal(simulationEnabled({ TCB_ENV: STAGING_ENV }), true);
   assert.equal(simulationEnabled({ TCB_ENV: STAGING_ENV, STAGING_SIMULATION_ENABLED: 'false' }), false);
   for (const env of ['omo-mqtt-prod-2g4zisao87d6ec54', 'other-staging', '']) assert.equal(simulationEnabled({ TCB_ENV: env }), false);
+});
+
+test('company test stage creates an identifiable order only for an approved phone session and blocks funds and real vehicle commands', async () => {
+  const openid = 'test_user_123';
+  const appId = 'wx5a2a75a6b09155e7';
+  const hash = input => createHash('sha256').update(input).digest('hex');
+  const id = hash(JSON.stringify([appId, openid])).slice(0, 24);
+  const token = 'session_' + 'a'.repeat(64);
+  const env = { TCB_ENV: 'omo-new-staging-d8fzvpuu8a129872', WECHAT_APP_ID: appId,
+    OMO_PHASE1_SIMULATION_ENABLED: 'true', OMO_PHASE1_TESTER_IDS: id };
+  const previous = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env);
+  try {
+    const { tables, request } = fixture(false, env);
+    const location = { latitude: 28.18, longitude: 112.94 };
+    const run = (method, path, data = {}) => request(method, path, data, openid, { 'x-omo-phase1-session': token });
+    assert.equal((await request('POST', '/simulation/prepare', location)).code, 'SIMULATION_TESTER_REQUIRED');
+    assert.equal((await run('POST', '/payment/deposit/create')).code, 'SIMULATION_ONLY');
+    assert.equal((await run('POST', '/sendCommand', { ugvID: 'REAL_CAR' })).code, 'SIMULATION_ONLY');
+    assert.equal((await run('POST', '/trip/unlock', { ugvID: 'REAL_CAR' })).code, 'SIMULATION_ONLY');
+    const migratedVehicle = { _id: SIM_ID, ugvID: SIM_ID, scenicAreaId: 'original-site', simulation: true,
+      status: 'available', lastReportAt: Date.now(), lat: 28.18, lng: 112.94 };
+    tables.vehicles[SIM_ID] = structuredClone(migratedVehicle);
+    tables.User[id] = { appId, openid, status: 'active' };
+    tables.Session[id] = { userId: id, appId, openid, authSource: 'wechat_phone', tokenHash: hash(token), expireTime: new Date(Date.now() + 60_000) };
+    assert.equal((await run('POST', '/simulation/prepare', location)).data.ugvID, PHASE_ONE_SIM_ID);
+    assert.deepEqual((await request('GET', '/vehicles/available')).data, []);
+    assert.deepEqual((await run('GET', '/vehicles/available')).data.map(vehicle => vehicle.ugvID), [PHASE_ONE_SIM_ID]);
+    assert.equal((await run('POST', '/trip/unlock', { ugvID: SIM_ID })).code, 'SIMULATION_ONLY');
+    const created = await run('POST', '/trip/unlock', { ugvID: PHASE_ONE_SIM_ID });
+    assert.equal(created.code, 0);
+    const saved = tables.trips[created.data.tripId];
+    const loaded = await run('GET', '/trip/active');
+    assert.equal(loaded.data.orderNo, saved.orderNo);
+    assert.equal(loaded.data.status, 'waiting_pickup');
+    assert.equal(saved.scenicAreaId, 'oumo-phase1-simulation');
+    assert.equal(saved.simulation, true);
+    assert.equal(saved.isDemo, true);
+    assert.equal((await run('POST', '/trip/cancel', { tripId: created.data.tripId })).code, 0);
+    assert.equal(tables.vehicles[PHASE_ONE_SIM_ID].activeOrderId, null);
+    assert.deepEqual(tables.vehicles[SIM_ID], migratedVehicle);
+    env.OMO_PHASE1_SIMULATION_ENABLED = 'false';
+    assert.equal((await run('POST', '/payment/deposit/create')).code, 'SIMULATION_ONLY');
+    assert.equal((await run('POST', '/trip/unlock', { ugvID: PHASE_ONE_SIM_ID })).code, 'SIMULATION_DISABLED');
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
 });
 
 for (const sdkStyle of [false, true, 'current']) {

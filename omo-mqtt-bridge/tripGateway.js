@@ -4,7 +4,7 @@ const { signedIdentityMatches } = require('./paymentIdentity');
 const { runTransaction } = require('./transactionDb');
 
 const { requireCloudBaseIdentity } = require('./cloudbaseIdentity');
-const { SIM_ID, simulationEnabled } = require('./stagingSimulation');
+const { PHASE_ONE_SIM_ID, simulationVehicleId, simulationEnabled } = require('./stagingSimulation');
 
 const POSITION_STALE_MS = 60 * 1000;
 const POSITION_FUTURE_TOLERANCE_MS = 5 * 1000;
@@ -114,6 +114,7 @@ function formatTripData(trip) {
   if (!trip) return null;
   return {
     tripId: trip._id,
+    orderNo: trip.orderNo || '',
     runtimeId: trip.runtimeId || '',
     vehicleId: trip.vehicleId || '',
     ugvID: trip.ugvID || trip.vehicleId || '',
@@ -267,8 +268,10 @@ function registerTripGatewayRoutes(app, deps) {
     if (!openid) return;
 
     try {
+      const collection = db.collection('vehicles');
+      const vehicleScope = req.simulationVehicleScope;
       const query = await withTimeout(
-        db.collection('vehicles').limit(500).get(),
+        (vehicleScope ? collection.where({ ugvID: vehicleScope }) : collection).limit(500).get(),
         dbQueryTimeoutMs,
         'vehicles.available.get'
       );
@@ -364,7 +367,8 @@ function registerTripGatewayRoutes(app, deps) {
     const openid = requireOpenId(req, res);
     if (!openid) return;
 
-    const simulationRequest = simulationEnabled() && String(req.body?.ugvID || req.body?.vehicleId || '') === SIM_ID;
+    const simId = simulationVehicleId();
+    const simulationRequest = simulationEnabled() && String(req.body?.ugvID || req.body?.vehicleId || '') === simId;
     if (!simulationRequest) {
       fail(res, requestId, 'PAYMENT_REQUIRED', '请先完成服务端确认的微信支付', 409);
       return;
@@ -465,7 +469,8 @@ function registerTripGatewayRoutes(app, deps) {
         const tripRes = await transaction.collection('trips').add({
           scenicAreaId,
           orderNo,
-          simulation: latestVehicle.simulation === true && ugvID === SIM_ID,
+          simulation: latestVehicle.simulation === true && ugvID === simId,
+          ...(ugvID === PHASE_ONE_SIM_ID ? { isDemo: true } : {}),
           openid,
           vehicleId: vehicleDocId,
           vehicleNo: ugvID,
@@ -718,7 +723,7 @@ function registerTripGatewayRoutes(app, deps) {
         return;
       }
       if (trip.openid !== openid) return fail(res, requestId, 1004, 'forbidden', 403);
-      if (!(simulationEnabled() && trip.simulation === true && trip.ugvID === SIM_ID) && !isMqttConnected()) {
+      if (!(simulationEnabled() && trip.simulation === true && trip.ugvID === simulationVehicleId()) && !isMqttConnected()) {
         return fail(res, requestId, 'BRIDGE_MQTT_UNAVAILABLE', 'MQTT is not connected, please retry later', 503);
       }
       const result = await runTransaction(db, async transaction => {

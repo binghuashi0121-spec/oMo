@@ -39,6 +39,7 @@ export class RepositoryService implements OnModuleInit {
     const apiKey = this.config.get<string>('CLOUDBASE_APIKEY')?.trim();
     const secretId = this.config.get<string>('TENCENTCLOUD_SECRETID');
     const secretKey = this.config.get<string>('TENCENTCLOUD_SECRETKEY');
+    const sessionToken = this.config.get<string>('TENCENTCLOUD_SESSIONTOKEN');
     if (Boolean(secretId) !== Boolean(secretKey)) throw new ServiceUnavailableException('CloudBase CAM 密钥对配置不完整');
     if (!apiKey && !(secretId && secretKey)) {
       throw new ServiceUnavailableException('CloudBase 数据驱动需要 CLOUDBASE_APIKEY 或完整 CAM 密钥对');
@@ -55,7 +56,10 @@ export class RepositoryService implements OnModuleInit {
     }
     const options: Record<string, string> = { env };
     if (apiKey) Object.assign(options, { accessKey: apiKey });
-    else if (secretId && secretKey) Object.assign(options, { secretId, secretKey });
+    else if (secretId && secretKey) {
+      Object.assign(options, { secretId, secretKey });
+      if (sessionToken) options.sessionToken = sessionToken;
+    }
     this.app = cloudbase.init(options as any); this.db = this.app.database();
   }
   isCloudbase() { return this.driver === 'cloudbase'; }

@@ -1,13 +1,17 @@
 ﻿// cloudfunctions/sendSms/index.js
 const cloud = require('wx-server-sdk');
 const { canReturnDebugCode } = require('./debugPolicy');
+const { sendTencentCode, usesTencentSms } = require('./tencentSms');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
 exports.main = async (event, context) => {
   const db = cloud.database();
-  const phone = event.phone;
   const wxContext = cloud.getWXContext();
+  if (usesTencentSms(wxContext, process.env)) {
+    return sendTencentCode({ db, context: wxContext, phone: event?.phone, env: process.env });
+  }
+  const phone = event.phone;
 
   // 1. 生成6位随机验证码
   const code = Math.floor(100000 + Math.random() * 900000).toString();

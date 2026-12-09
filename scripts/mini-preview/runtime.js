@@ -67,7 +67,16 @@ const actions = {
   onClick() { back(); },
   onClick_1() { back(); },
   onRequireLoginTap() { openScene('dengluyemian'); },
+  onHomeBackgroundTap(page) {
+    if (!page.data.useWechatPhoneLogin) actions.onFirstTapAnywhere(page);
+  },
   onFirstTapAnywhere(page) { if (!page.data.isLoggedIn) page.setData({ showLoginMask: true }); },
+  onDismissWechatLogin(page) { page.setData({ showLoginMask: false }); },
+  onWechatPhoneNumber(page, event) {
+    if (!page.data.useWechatPhoneLogin || !page.data.showLoginMask || page.data.loginLoading) return;
+    page.setData({ showLoginMask: false, isLoggedIn: page.data.isLoggedIn || Boolean(event.detail.code) });
+  },
+  blockWechatLoginTouch() {},
   onLogoutTap(page) { page.setData({ isLoggedIn: false, userInfo: null }); },
   onPhoneInput(page, event) { page.setData({ phone: event.detail.value }); },
   onCodeInput(page, event) { page.setData({ code: event.detail.value }); },
@@ -142,6 +151,7 @@ const actions = {
     page.setData({ identityPreparation: { preparationRef: 'I' + 'a'.repeat(28), status: 'pending',
       expiresAt: '2099-01-01T00:00:00.000Z' }, identityMessage: '身份已准备，等待负责人核对' });
   },
+  verifyCheckout(page) { page.setData({ checkoutMessage: '付款身份校验通过 · 展示数据' }); },
   copyPreparationRef() { wx.showToast({ title: '核对编号 · 展示数据', icon: 'none' }); },
   cancel(page) { page.setData({ message: '验收单已关闭 · 展示数据', payment: { status: 'closed', paymentId: 'UI-PAYMENT-001' } }); }
 };

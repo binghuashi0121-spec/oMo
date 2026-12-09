@@ -1,3 +1,5 @@
+const { usesWechatPhoneLogin } = require('../../utils/miniProgramIdentity');
+
 const {
   shibinghuaSafeObject,
   shibinghuaSafeStorage
@@ -45,12 +47,22 @@ Page({
   },
 
   handleRestrictedAction(callback) {
-    if (this.data.isLoggedIn && typeof callback === 'function') {
+    const shibinghuaApp = getApp();
+    const useWechatPhoneLogin = usesWechatPhoneLogin(wx);
+    const isLoggedIn = useWechatPhoneLogin ? shibinghuaApp.isLoggedIn() : this.data.isLoggedIn;
+    if (isLoggedIn && typeof callback === 'function') {
       callback();
       return;
     }
 
-    const shibinghuaApp = getApp();
+    if (useWechatPhoneLogin) {
+      wx.reLaunch({
+        url: '/pages/shouye2/shouye2?promptLogin=1',
+        fail: () => wx.showToast({ title: '首页未打开，请重试', icon: 'none' })
+      });
+      return;
+    }
+
     const shibinghuaIsExpired = Boolean(
       shibinghuaApp &&
       typeof shibinghuaApp.wasSessionExpired === 'function' &&

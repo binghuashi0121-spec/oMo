@@ -1,6 +1,8 @@
 import type {
   DataCategoryFilter,
   FinanceSummary,
+  HistoricalOrder,
+  HistoricalOrderQuery,
   Order,
   OrderQuery,
   OverviewSummary,
@@ -24,6 +26,8 @@ export interface AdminApi {
   mapVehicles(scenicAreaId: string): Promise<Vehicle[]>;
   orders(query: OrderQuery): Promise<PageResult<Order>>;
   order(id: string): Promise<Order>;
+  historicalOrders(query: HistoricalOrderQuery): Promise<PageResult<HistoricalOrder>>;
+  historicalOrder(id: string): Promise<HistoricalOrder>;
   addOrderNote(id: string, content: string): Promise<Order>;
   deleteOrderNote(id: string, noteId: string): Promise<Order>;
   financeSummary(scenicAreaId?: string, dataCategory?: DataCategoryFilter): Promise<FinanceSummary>;

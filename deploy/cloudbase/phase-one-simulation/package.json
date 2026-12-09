@@ -1,0 +1,12 @@
+{
+  "name": "phase-one-simulation-pg",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "5.0.1-beta.1"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}

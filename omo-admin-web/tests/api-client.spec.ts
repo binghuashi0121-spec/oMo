@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { request } from '../src/api/client';
+import { realApi } from '../src/api/real';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
@@ -27,4 +28,15 @@ it('lets session restoration handle anonymous access and reports expiry for prot
   } finally {
     window.removeEventListener('omo-admin-session-expired', expired);
   }
+});
+
+it('requests historical orders with explicit archive filters and read-only endpoints', async () => {
+  const fetcher = vi.fn(async (_url: string, _options: RequestInit) => new Response(JSON.stringify({ code: 'OK', data: {} })));
+  vi.stubGlobal('fetch', fetcher);
+  await realApi.historicalOrders({ scenicAreaId: 'archive-only', from: '2026-08-09', to: '2026-08-10', page: 2, pageSize: 20 });
+  await realApi.historicalOrder('archive/order');
+  expect(fetcher.mock.calls.map(([url, options]) => [url, options.method])).toEqual([
+    ['/api/admin/v1/historical-orders?scenicAreaId=archive-only&from=2026-08-09&to=2026-08-10&page=2&pageSize=20', 'GET'],
+    ['/api/admin/v1/historical-orders/archive%2Forder', 'GET'],
+  ]);
 });

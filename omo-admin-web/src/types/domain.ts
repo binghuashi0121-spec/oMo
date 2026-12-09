@@ -73,6 +73,22 @@ export interface Order extends CategorizedRecord { tripProgress?: TripProgress;
   isDemo?: boolean;
 }
 
+export interface HistoricalOrder {
+  id: string;
+  orderNo: string;
+  scenicAreaId: string;
+  scenicAreaName?: string;
+  vehicleNo?: string;
+  status: string;
+  startAt?: string;
+  endAt?: string;
+  paymentStatus?: string;
+  refundStatus?: string;
+  paidAmountCents?: number;
+  refundedAmountCents?: number;
+  currency?: string;
+}
+
 export interface FinancialAdjustment {
   id: string;
   settlementId: string;
@@ -195,6 +211,15 @@ export interface OrderQuery {
   scenicAreaId?: string;
   keyword?: string;
   status?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface HistoricalOrderQuery {
+  keyword?: string;
+  scenicAreaId?: string;
+  from?: string;
+  to?: string;
   page?: number;
   pageSize?: number;
 }

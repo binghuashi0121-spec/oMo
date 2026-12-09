@@ -5,6 +5,7 @@ import type {
   CategorizedRecord,
   FinancialAdjustment,
   HealthLevel,
+  HistoricalOrder,
   Order,
   ScenicArea,
   Settlement,
@@ -73,6 +74,18 @@ const orders: Order[] = [
   { id: 'trip-demo-01', scenicAreaId: 'lakeside-demo', orderNo: 'DEMO202608001', userMasked: '139****0001', vehicleId: 'veh-demo-01', vehicleNo: 'DEMO-01', status: 'completed', startAt: nowIso(-290), endAt: nowIso(-240), createdAt: nowIso(-300), distanceKm: 2.8, durationMinutes: 50, originalAmountCents: 2900, effectiveAmountCents: 2900, noteCount: 0, isDemo: true },
   { id: 'trip-demo-02', scenicAreaId: 'lakeside-demo', orderNo: 'DEMO202608002', userMasked: '137****0002', vehicleId: 'veh-demo-02', vehicleNo: 'DEMO-02', status: 'cancelled', createdAt: nowIso(-90), distanceKm: 0, durationMinutes: 0, originalAmountCents: 0, effectiveAmountCents: 0, noteCount: 0, isDemo: true },
 ];
+
+const historicalOrders = [
+  {
+    id: 'history-demo-01', orderNo: 'HISTORY-DEMO-001', scenicAreaId: 'tianmashan', scenicAreaName: '天马山景区',
+    vehicleNo: 'OMO-0012', status: 'completed', startAt: '2026-08-09T14:30:00.000Z', endAt: '2026-08-09T15:10:00.000Z',
+    paymentStatus: 'paid', refundStatus: 'none', paidAmountCents: 3200, refundedAmountCents: 0, currency: 'CNY',
+  },
+  {
+    id: 'history-demo-02', orderNo: 'HISTORY-DEMO-002', scenicAreaId: 'archive-demo', scenicAreaName: '历史示范景区',
+    vehicleNo: 'ARCHIVE-01', status: 'completed', endAt: '2026-08-08T16:00:00.000Z',
+  },
+] satisfies HistoricalOrder[];
 
 const adjustments: FinancialAdjustment[] = [
   { id: 'adj-1', settlementId: 'settle-1', scenicAreaId: 'tianmashan', type: 'credit', amountCents: -200, reason: '停车计时误差补偿', idempotencyKey: 'seed-adjustment-1', createdAt: nowIso(-108), createdBy: '超级管理员' },
@@ -207,6 +220,25 @@ export const mockApi: AdminApi = {
   },
   async order(orderId) {
     await pause(); const found = orders.find((item) => item.id === orderId); if (!found) throw new Error('订单不存在'); return structuredClone(found);
+  },
+  async historicalOrders(query) {
+    await pause();
+    const { page = 1, pageSize = 20, from, to } = query;
+    if (from && to && from > to) throw new Error('开始日期不能晚于结束日期');
+    const fromTime = from ? Date.parse(`${from}T00:00:00.000+08:00`) : -Infinity;
+    const toTime = to ? Date.parse(`${to}T23:59:59.999+08:00`) : Infinity;
+    const keyword = query.keyword?.trim().toLowerCase();
+    const items = scoped(historicalOrders, query.scenicAreaId?.trim()).filter((item) => {
+      const endTime = Date.parse(item.endAt);
+      return endTime >= fromTime && endTime <= toTime && (!keyword || [item.orderNo, item.vehicleNo].some((value) => value?.toLowerCase().includes(keyword)));
+    });
+    return { items: structuredClone(items.slice((page - 1) * pageSize, page * pageSize)), total: items.length, page, pageSize };
+  },
+  async historicalOrder(orderId) {
+    await pause();
+    const found = historicalOrders.find((item) => item.id === orderId);
+    if (!found) throw new Error('历史订单不存在');
+    return structuredClone(found);
   },
   async addOrderNote(orderId, content) {
     await pause(); const found = orders.find((item) => item.id === orderId); if (!found) throw new Error('订单不存在');

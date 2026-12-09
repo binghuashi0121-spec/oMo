@@ -1,6 +1,6 @@
 import type { AdminApi } from './contract';
 import { queryString, request, setCsrfToken } from './client';
-import type { FinanceSummary, Order, OverviewSummary, PageResult, ScenicArea, SessionInfo, Settlement, SystemHealth, Vehicle, VehicleCommand } from '@/types/domain';
+import type { FinanceSummary, HistoricalOrder, Order, OverviewSummary, PageResult, ScenicArea, SessionInfo, Settlement, SystemHealth, Vehicle, VehicleCommand } from '@/types/domain';
 
 const dataScope = 'all';
 const dataCategory = 'all';
@@ -15,6 +15,8 @@ export const realApi: AdminApi = {
   mapVehicles: (scenicAreaId) => request<Vehicle[]>(`/map/vehicles${queryString({ scenicAreaId, dataScope, dataCategory })}`),
   orders: (query) => request<PageResult<Order>>(`/orders${queryString({ dataScope, dataCategory, ...query })}`),
   order: (id) => request<Order>(`/orders/${encodeURIComponent(id)}${queryString({ dataScope, dataCategory })}`),
+  historicalOrders: (query) => request<PageResult<HistoricalOrder>>(`/historical-orders${queryString(query)}`),
+  historicalOrder: (id) => request<HistoricalOrder>(`/historical-orders/${encodeURIComponent(id)}`),
   addOrderNote: (id, content) => request<Order>(`/orders/${encodeURIComponent(id)}/notes`, { method: 'POST', body: JSON.stringify({ content }) }),
   deleteOrderNote: (id, noteId) => request<Order>(`/orders/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`, { method: 'DELETE' }),
   financeSummary: (scenicAreaId, category = 'all') => request<FinanceSummary>(`/finance/summary${queryString({ scenicAreaId, dataScope, dataCategory: category })}`),

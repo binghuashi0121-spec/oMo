@@ -29,6 +29,8 @@ function pageReady() {
   entryTimer = window.setTimeout(() => { pageArriving.value = false; }, 600);
 }
 const isMap = computed(() => route.name === 'map');
+const isHistoricalOrders = computed(() => route.name === 'historical-orders');
+const canViewHistoricalOrders = computed(() => authStore.user?.role === 'super_admin' && !authStore.user.mustChangePassword);
 const scenicOptions = computed(() => isMap.value ? appStore.scenicAreas : [{ id: 'all', name: '全部场地' } as any, ...appStore.scenicAreas]);
 
 watch(isMap, (value) => {
@@ -71,6 +73,7 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); window.clearTime
         <el-menu-item index="/overview"><AppIcon name="overview" /><span>运营总览</span></el-menu-item>
         <el-menu-item index="/map"><AppIcon name="map-pin" /><span>车辆地图</span></el-menu-item>
         <el-menu-item index="/orders"><AppIcon name="file-text" /><span>订单管理</span></el-menu-item>
+        <el-menu-item v-if="canViewHistoricalOrders" index="/historical-orders"><AppIcon name="file-text" /><span>历史订单</span></el-menu-item>
         <el-menu-item index="/finance"><AppIcon name="chart" /><span>财务中心</span></el-menu-item>
         <el-menu-item index="/system"><AppIcon name="monitor" /><span>系统诊断</span></el-menu-item>
       </el-menu>
@@ -82,7 +85,7 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); window.clearTime
       <header class="topbar">
         <div v-if="isMap" class="page-heading"><h1>{{ route.meta.title }}</h1></div>
         <div v-else class="workspace-heading"><span class="workspace-stripes" aria-hidden="true"><i /><i /></span><span class="workspace-brand">景区运营工作台</span><span class="workspace-heading-divider" aria-hidden="true" /><h1>{{ route.meta.title }}</h1></div>
-        <div class="topbar-actions"><DataCategorySelect v-if="!isMap" />
+        <div v-if="!isHistoricalOrders" class="topbar-actions"><DataCategorySelect v-if="!isMap" />
           <div class="scope-control"><el-select aria-label="运营场地" :model-value="appStore.selectedScenicAreaId" style="width: 205px" @change="appStore.selectScenicArea">
             <el-option v-for="item in scenicOptions" :key="item.id" :label="item.name" :value="item.id">
               <span>{{ item.name }}</span><el-tag v-if="item.isDemo" size="small" type="warning" class="option-tag">测试</el-tag>
@@ -91,8 +94,8 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); window.clearTime
 
         </div>
       </header>
-      <SystemStatusBar v-if="!isMap && route.name !== 'system'" :health="appStore.health" :refreshing="appStore.healthRefreshing" @refresh="appStore.refreshHealth" />
-      <main class="page-content" :class="`page-${String(route.name || '')}`"><el-alert v-if="appStore.scenicError" :title="appStore.scenicError" type="error" :closable="false"><template #default><el-button link type="danger" @click="loadWorkspace">重新加载</el-button></template></el-alert><router-view v-slot="{ Component, route: viewRoute }"><Transition name="route-arrive" mode="out-in"><div :key="viewRoute.name" class="route-panel" :class="{ 'workspace-arrive': pageArriving }"><component :is="Component" @ready="pageReady" /></div></Transition></router-view></main>
+      <SystemStatusBar v-if="!isMap && !isHistoricalOrders && route.name !== 'system'" :health="appStore.health" :refreshing="appStore.healthRefreshing" @refresh="appStore.refreshHealth" />
+      <main class="page-content" :class="`page-${String(route.name || '')}`"><el-alert v-if="appStore.scenicError && !isHistoricalOrders" :title="appStore.scenicError" type="error" :closable="false"><template #default><el-button link type="danger" @click="loadWorkspace">重新加载</el-button></template></el-alert><router-view v-slot="{ Component, route: viewRoute }"><Transition name="route-arrive" mode="out-in"><div :key="viewRoute.name" class="route-panel" :class="{ 'workspace-arrive': pageArriving }"><component :is="Component" @ready="pageReady" /></div></Transition></router-view></main>
     </section>
   </div>
 </template>

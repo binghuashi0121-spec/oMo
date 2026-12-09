@@ -1,4 +1,4 @@
-<view class="omo-visual oMo-flex-col oMo-justify-start oMo-relative page">
+<view wx:if="{{!useWechatPhoneLogin}}" class="omo-visual oMo-flex-col oMo-justify-start oMo-relative page">
   <image
     class="image_2 image_3"
     src="./small_oMo_logo.png"

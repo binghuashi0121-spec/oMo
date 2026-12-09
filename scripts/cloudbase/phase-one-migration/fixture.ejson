@@ -1,0 +1,182 @@
+[
+  {
+    "_id": "2095885b0026ad04895f96fc",
+    "fixture": "omo-phase1-synthetic-20261207-v1",
+    "synthetic": true,
+    "sourceCollection": "scenic_areas",
+    "document": {
+      "_id": "SYNTHETIC_SCENIC_01",
+      "id": "SYNTHETIC_SCENIC_01",
+      "name": "合成演练景区",
+      "status": "active",
+      "createdAt": {
+        "$date": "2026-12-07T02:40:00.000Z"
+      }
+    }
+  },
+  {
+    "_id": "231edd8af95cdd06cd53e397",
+    "fixture": "omo-phase1-synthetic-20261207-v1",
+    "synthetic": true,
+    "sourceCollection": "vehicles",
+    "document": {
+      "_id": "SYNTHETIC_VEHICLE_01",
+      "name": "合成演练车辆",
+      "ugvID": "SYNTHETIC_VEHICLE_01",
+      "vehicleNo": "SYNTHETIC_VEHICLE_01",
+      "scenicAreaId": "SYNTHETIC_SCENIC_01",
+      "activeOrderId": null,
+      "activeReservationId": null,
+      "status": "maintenance",
+      "createdAt": {
+        "$date": "2026-12-07T02:40:00.000Z"
+      }
+    }
+  },
+  {
+    "_id": "7bfae0a43bcaa5bd15c6fe4d",
+    "fixture": "omo-phase1-synthetic-20261207-v1",
+    "synthetic": true,
+    "sourceCollection": "trips",
+    "document": {
+      "_id": "SYNTHETIC_TRIP_01",
+      "orderNo": "SYNTHETIC_TRIP_01",
+      "scenicAreaId": "SYNTHETIC_SCENIC_01",
+      "vehicleId": "SYNTHETIC_VEHICLE_01",
+      "runtimeId": "SYNTHETIC_RUNTIME_01",
+      "settleId": "SYNTHETIC_SETTLEMENT_01",
+      "paymentId": "SYNTHETIC_PAYMENT_01",
+      "transactionId": "SYNTHETIC_TRANSACTION_01",
+      "status": "completed",
+      "paymentStatus": "paid",
+      "depositAmountFen": 20000,
+      "payerAmountFen": 18000,
+      "effectiveAmountCents": 3000,
+      "createdAt": {
+        "$date": "2026-12-07T02:40:00.000Z"
+      },
+      "endTime": {
+        "$date": "2026-12-07T03:00:00.000Z"
+      }
+    }
+  },
+  {
+    "_id": "76db957d7db245c1c9f2e8a7",
+    "fixture": "omo-phase1-synthetic-20261207-v1",
+    "synthetic": true,
+    "sourceCollection": "trip_runtime",
+    "document": {
+      "_id": "SYNTHETIC_RUNTIME_01",
+      "tripId": "SYNTHETIC_TRIP_01",
+      "scenicAreaId": "SYNTHETIC_SCENIC_01",
+      "vehicleId": "SYNTHETIC_VEHICLE_01",
+      "ugvID": "SYNTHETIC_VEHICLE_01",
+      "trustedDistanceMeters": 1400,
+      "createdAt": {
+        "$date": "2026-12-07T02:40:00.000Z"
+      }
+    }
+  },
+  {
+    "_id": "832087ca6f30e8ea3f9e6ea2",
+    "fixture": "omo-phase1-synthetic-20261207-v1",
+    "synthetic": true,
+    "sourceCollection": "trip_settlements",
+    "document": {
+      "_id": "SYNTHETIC_SETTLEMENT_01",
+      "tripId": "SYNTHETIC_TRIP_01",
+      "orderId": "SYNTHETIC_TRIP_01",
+      "scenicAreaId": "SYNTHETIC_SCENIC_01",
+      "vehicleId": "SYNTHETIC_VEHICLE_01",
+      "paymentId": "SYNTHETIC_PAYMENT_01",
+      "transactionId": "SYNTHETIC_TRANSACTION_01",
+      "refundId": "SYNTHETIC_REFUND_NO_01",
+      "paymentStatus": "paid",
+      "settlementStatus": "refunded",
+      "refundStatus": "success",
+      "depositAmountFen": 20000,
+      "payerDepositAmountFen": 18000,
+      "effectiveAmountCents": 3000,
+      "refundAmountFen": 15000,
+      "createdAt": {
+        "$date": "2026-12-07T02:40:00.000Z"
+      },
+      "settledAt": {
+        "$date": "2026-12-07T03:00:00.000Z"
+      }
+    }
+  },
+  {
+    "_id": "b3082da9ece65bb078a4446c",
+    "fixture": "omo-phase1-synthetic-20261207-v1",
+    "synthetic": true,
+    "sourceCollection": "payment_orders",
+    "document": {
+      "_id": "SYNTHETIC_PAYMENT_01",
+      "tripId": "SYNTHETIC_TRIP_01",
+      "scenicAreaId": "SYNTHETIC_SCENIC_01",
+      "vehicleId": "SYNTHETIC_VEHICLE_01",
+      "appId": "SYNTHETIC_LEGACY_APPID",
+      "mchId": "SYNTHETIC_LEGACY_MERCHANT",
+      "currency": "CNY",
+      "outTradeNo": "SYNTHETIC_TRADE_NO_01",
+      "transactionId": "SYNTHETIC_TRANSACTION_01",
+      "refundId": "SYNTHETIC_REFUND_NO_01",
+      "status": "success",
+      "fulfillmentStatus": "completed",
+      "refundStatus": "success",
+      "amountFen": 20000,
+      "payerAmountFen": 18000,
+      "kind": "deposit",
+      "createdAt": {
+        "$date": "2026-12-07T02:40:00.000Z"
+      }
+    }
+  },
+  {
+    "_id": "ad0ac69b8adea621b1823d12",
+    "fixture": "omo-phase1-synthetic-20261207-v1",
+    "synthetic": true,
+    "sourceCollection": "payment_transactions",
+    "document": {
+      "_id": "SYNTHETIC_TRANSACTION_MAPPING_01",
+      "appId": "SYNTHETIC_LEGACY_APPID",
+      "mchId": "SYNTHETIC_LEGACY_MERCHANT",
+      "currency": "CNY",
+      "paymentId": "SYNTHETIC_PAYMENT_01",
+      "transactionId": "SYNTHETIC_TRANSACTION_01",
+      "createdAt": {
+        "$date": "2026-12-07T02:40:00.000Z"
+      }
+    }
+  },
+  {
+    "_id": "d16f9486d7478f0ad0f849ed",
+    "fixture": "omo-phase1-synthetic-20261207-v1",
+    "synthetic": true,
+    "sourceCollection": "payment_refunds",
+    "document": {
+      "_id": "SYNTHETIC_REFUND_NO_01",
+      "scenicAreaId": "SYNTHETIC_SCENIC_01",
+      "vehicleId": "SYNTHETIC_VEHICLE_01",
+      "appId": "SYNTHETIC_LEGACY_APPID",
+      "mchId": "SYNTHETIC_LEGACY_MERCHANT",
+      "currency": "CNY",
+      "outTradeNo": "SYNTHETIC_TRADE_NO_01",
+      "transactionId": "SYNTHETIC_TRANSACTION_01",
+      "outRefundNo": "SYNTHETIC_REFUND_NO_01",
+      "refundId": "SYNTHETIC_WECHAT_REFUND_01",
+      "paymentId": "SYNTHETIC_PAYMENT_01",
+      "tripId": "SYNTHETIC_TRIP_01",
+      "status": "success",
+      "totalFen": 20000,
+      "amountFen": 15000,
+      "createdAt": {
+        "$date": "2026-12-07T02:40:00.000Z"
+      },
+      "successAt": {
+        "$date": "2026-12-07T03:00:00.000Z"
+      }
+    }
+  }
+]
