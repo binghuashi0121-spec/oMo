@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, NotFoundException, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Header, Inject, NotFoundException, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { assertEntityScope, resolveScenicScope } from '../common/scope';
 import { RepositoryService } from '../database/repository.service';
@@ -24,6 +24,15 @@ export class FinanceController {
       settlementCount: business.length, trend,
       ...(query.dataCategory ? { categoryTotals: result.categoryTotals, categoryAmounts: result.categoryAmounts, billConfirmedAmountCents: null } : {}),
     };
+  }
+  @Get('acceptance-orders/:outTradeNo')
+  @Header('Cache-Control', 'private, no-store')
+  async acceptanceOrder(@Param('outTradeNo') outTradeNo: string, @Query() query: ScenicQueryDto, @Req() req: Request) {
+    if (req.adminUser?.role !== 'super_admin') throw new ForbiddenException('当前账号无权核对微信资金验收单');
+    const scenicAreaId = resolveScenicScope(req.scenicScope, query.scenicAreaId, true);
+    const row = await this.repository.acceptanceCashOrder(outTradeNo, scenicAreaId);
+    if (!row) throw new NotFoundException('当前范围内没有这笔微信资金验收单');
+    return row;
   }
   @Get('settlements') async list(@Query() query: PageQueryDto, @Req() req: Request) { const scenicAreaId = resolveScenicScope(req.scenicScope, query.scenicAreaId, true); return this.repository.listSettlements({ ...query, scenicAreaId }); }
   @Get('settlements/:id') async detail(@Param('id') id: string, @Query() query: DataScopeQueryDto, @Req() req: Request) { const row = await this.repository.findSettlement(id, query.dataScope, query.dataCategory); if (!row) throw new NotFoundException('结算不存在'); assertEntityScope(req.scenicScope, row.scenicAreaId); return row; }

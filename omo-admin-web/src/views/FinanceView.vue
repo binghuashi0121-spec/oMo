@@ -9,7 +9,7 @@ import { api } from '@/api';
 import { useVisiblePolling } from '@/composables/useVisiblePolling';
 import { useLatestRequest } from '@/composables/useLatestRequest';
 import { useAppStore } from '@/stores/app';
-import type { FinanceSummary, FinancialAdjustment, Settlement } from '@/types/domain';
+import type { CashOrderRecord, FinanceSummary, FinancialAdjustment, Settlement } from '@/types/domain';
 import { money, relativeFreshness, shanghaiTime } from '@/utils/format';
 import AppIcon from '@/components/AppIcon.vue';
 import MetricCard from '@/components/MetricCard.vue';
@@ -17,8 +17,9 @@ import DataCategoryTag from '@/components/DataCategoryTag.vue';
 import CategoryBreakdown from '@/components/CategoryBreakdown.vue';
 import { emptyCategoryTotals } from '@/utils/data-category';
 import PageDataState from '@/components/PageDataState.vue';
+import AcceptanceCashLookup from '@/components/AcceptanceCashLookup.vue';
+import { cashStatus, refundReceiptStatus } from '@/utils/cash';
 
-function cashStatus(status: string) { return ({success:'成功',pending:'待付款',closed:'已关闭',requested:'申请中',processing:'处理中',failed:'失败'} as Record<string,string>)[status] || status; }
 function settlementStatus(value: unknown) { const row = value as Settlement; if (row.dataCategory === 'unverified' && row.paymentProvider !== 'wechat') return '支付依据待核实'; return ({demo_paid:'测试已支付',demo_pending:'测试待支付',demo_refunded:'测试退款',paid:'微信支付记录',pending_payment:'待付款'} as Record<string,string>)[row.paymentStatus] || '待核验'; }
 
 use([LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
@@ -216,6 +217,7 @@ useVisiblePolling(refreshVisible, 15_000);
 </script>
 
 <template>
+  <AcceptanceCashLookup v-if="appStore.dataCategory === 'all' || appStore.dataCategory === 'acceptance'" :scenic-area-id="appStore.selectedScenicAreaId" />
   <PageDataState
     :initial-loading="requestState.initialLoading.value"
     :has-data="requestState.hasData.value"
@@ -271,7 +273,7 @@ useVisiblePolling(refreshVisible, 15_000);
         <el-table :data="summary.cash.records" empty-text="暂无微信收退款记录">
           <el-table-column label="分类" width="116"><template #default="{ row }"><DataCategoryTag :category="row.dataCategory" :reason="row.categoryReason" /></template></el-table-column>
           <el-table-column label="用途" min-width="140"><template #default="{ row }">{{ row.kind === 'payment_acceptance' ? '资金验收' : '用车收款记录' }}</template></el-table-column>
-          <el-table-column label="付款人到账核对" min-width="150"><template #default="{ row }">{{ row.kind === 'payment_acceptance' ? (row.receiptConfirmedAt ? '已登记核对' : '待核对') : '—' }}</template></el-table-column>
+          <el-table-column label="付款人到账核对" min-width="150"><template #default="{ row }">{{ refundReceiptStatus(row as CashOrderRecord) }}</template></el-table-column>
           <el-table-column prop="outTradeNo" label="商户支付单号" min-width="190" />
           <el-table-column prop="tripId" label="行程ID" min-width="180" />
           <el-table-column prop="transactionId" label="微信交易号" min-width="190" />

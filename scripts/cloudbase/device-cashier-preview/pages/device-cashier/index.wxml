@@ -1,0 +1,35 @@
+<view class="cashier">
+  <view wx:if="{{message}}" class="notice" aria-role="alert">{{message}}</view>
+  <button wx:if="{{blockReason}}" class="action" bindtap="backToLogin">返回首页</button>
+  <block wx:else>
+    <view class="card">
+      <text class="title">第一笔 · 取消单</text>
+      <text class="instructions">收银台显示 ¥1.00。请点取消，实际付款应为 ¥0。</text>
+      <block wx:if="{{cancel}}">
+        <text class="state" aria-live="polite">{{cancel.statusText}}</text>
+        <text wx:if="{{cancel.status === 'success'}}" class="detail">取消单发生了扣款。请停止操作，核对这笔微信账单。</text>
+        <text wx:if="{{cancel.outTradeNo}}" class="order" user-select="true">商户订单号 {{cancel.outTradeNo}}</text>
+        <button wx:if="{{cancel.status === 'empty' || cancel.status === 'pending'}}" class="action"
+          disabled="{{busy || !confirmed || !cancel.prepareEnabled}}" bindtap="openCancelCashier">打开收银台并点取消</button>
+        <button wx:if="{{cancel.status === 'pending'}}" class="secondary" disabled="{{busy || !confirmed}}"
+          bindtap="closeUnpaid">核对并关闭未付单</button>
+      </block>
+    </view>
+    <view class="card">
+      <text class="title">第二笔 · 实付单</text>
+      <text wx:if="{{!cancel || cancel.status !== 'closed'}}" class="instructions">第一笔关单后，再按联调提示付款。</text>
+      <text wx:elif="{{pay.status === 'empty' || pay.status === 'pending'}}" class="instructions">收到联调付款提示后，用当前微信实际支付 ¥1.00。</text>
+      <block wx:if="{{pay}}">
+        <text class="state" aria-live="polite">{{pay.statusText}}</text>
+        <text wx:if="{{pay.outTradeNo}}" class="order" user-select="true">商户订单号 {{pay.outTradeNo}}</text>
+        <text wx:if="{{pay.status === 'success'}}" class="detail">支付成功通知：{{pay.received ? '已收到' : '待确认'}}</text>
+        <text wx:if="{{pay.refundText}}" class="detail">退款状态：{{pay.refundText}}</text>
+        <text wx:if="{{pay.outTradeNo && awaitingPaidOrder === pay.outTradeNo && pay.status === 'pending'}}" class="detail">已返回小程序，等待服务端确认。</text>
+        <button wx:if="{{(pay.status === 'empty' || pay.status === 'pending') && !(pay.outTradeNo && awaitingPaidOrder === pay.outTradeNo)}}"
+          class="action" disabled="{{busy || !confirmed || cancel.status !== 'closed' || !pay.prepareEnabled}}"
+          bindtap="openPayCashier">实付 ¥1.00</button>
+      </block>
+    </view>
+    <button class="secondary" loading="{{busy}}" disabled="{{busy}}" bindtap="refresh">刷新订单状态</button>
+  </block>
+</view>

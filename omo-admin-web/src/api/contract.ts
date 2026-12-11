@@ -1,4 +1,5 @@
 import type {
+  CashOrderRecord,
   DataCategoryFilter,
   FinanceSummary,
   HistoricalOrder,
@@ -31,6 +32,7 @@ export interface AdminApi {
   addOrderNote(id: string, content: string): Promise<Order>;
   deleteOrderNote(id: string, noteId: string): Promise<Order>;
   financeSummary(scenicAreaId?: string, dataCategory?: DataCategoryFilter): Promise<FinanceSummary>;
+  acceptanceCashOrder(outTradeNo: string, scenicAreaId?: string): Promise<CashOrderRecord>;
   settlements(query: SettlementQuery): Promise<PageResult<Settlement>>;
   settlement(id: string): Promise<Settlement>;
   adjustSettlement(id: string, input: { type: 'charge' | 'credit'; amountCents: number; reason: string; idempotencyKey: string }): Promise<Settlement>;

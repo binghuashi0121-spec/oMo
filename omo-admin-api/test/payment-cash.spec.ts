@@ -19,6 +19,36 @@ describe('real cash ledger', () => {
   });
 });
 describe('acceptance cash is real money but not rental receipts', () => {
+  it('shows zero paid for a cancelled cashier and never treats a trade query as a signed notification', () => {
+    const verified = { ...payment, amountFen: 100, payerAmountFen: 100, openid: 'fixture-private-openid' };
+    const receipts = { paymentNotifiedAt: new Date('2026-12-11T00:01:00Z'), paymentNotificationId: 'evt' };
+    const project = (row: CashPayment) => summarizeCash([row], []).records[0];
+    expect(project({ ...verified, status: 'closed', devicePurpose: 'cancel' })).toMatchObject({
+      devicePurpose: 'cancel', payerAmountFen: 0, refundedFen: 0, paymentNotification: null,
+    });
+    expect(project(verified)).toMatchObject({ payerAmountFen: 100, paymentNotification: null });
+    expect(project({ ...verified, ...receipts, paymentNotificationTransactionId: 'other' }).paymentNotification).toBeNull();
+    expect(project({ ...verified, ...receipts, paymentNotificationTransactionId: 'wx' }).paymentNotification).toEqual({
+      id: 'evt', at: receipts.paymentNotifiedAt.toISOString(),
+    });
+    expect(JSON.stringify(project(verified))).not.toContain(verified.openid);
+    expect(project(payment).payerAmountFen).toBeNull();
+  });
+
+  it('keeps refund success, signed refund notification and payer receipt independent', () => {
+    const receiptDate = new Date('2026-12-11T00:05:00Z');
+    const pending = summarizeCash([payment], [refund]).records[0];
+    expect(pending.refundedFen).toBe(18000);
+    expect(pending.refunds[0].refundNotification).toBeNull();
+    expect(pending.receiptConfirmedAt).toBeNull();
+    const verified = summarizeCash([{ ...payment, receiptConfirmedAt: receiptDate }], [
+      { ...refund, refundNotificationId: 'refund-event', refundNotifiedAt: receiptDate },
+      { ...refund, scenicAreaId: 'other-area', outRefundNo: 'unrelated' },
+    ]).records[0];
+    expect(verified.receiptConfirmedAt).toBe(receiptDate.toISOString());
+    expect(verified.refunds).toHaveLength(1);
+    expect(verified.refunds[0].refundNotification).toEqual({ id: 'refund-event', at: receiptDate.toISOString() });
+  });
   it('accounts for two one-yuan payments and full refunds independently of the rental deposit', () => {
     const payments = ['one', 'two'].map(id => ({ ...payment, _id: id, kind: 'payment_acceptance',
       amountFen: 100, transactionId: `wx-${id}`, outTradeNo: id, campaignId: 'small-acceptance' }));

@@ -1,6 +1,6 @@
 import type { AdminApi } from './contract';
 import { queryString, request, setCsrfToken } from './client';
-import type { FinanceSummary, HistoricalOrder, Order, OverviewSummary, PageResult, ScenicArea, SessionInfo, Settlement, SystemHealth, Vehicle, VehicleCommand } from '@/types/domain';
+import type { CashOrderRecord, FinanceSummary, HistoricalOrder, Order, OverviewSummary, PageResult, ScenicArea, SessionInfo, Settlement, SystemHealth, Vehicle, VehicleCommand } from '@/types/domain';
 
 const dataScope = 'all';
 const dataCategory = 'all';
@@ -20,6 +20,7 @@ export const realApi: AdminApi = {
   addOrderNote: (id, content) => request<Order>(`/orders/${encodeURIComponent(id)}/notes`, { method: 'POST', body: JSON.stringify({ content }) }),
   deleteOrderNote: (id, noteId) => request<Order>(`/orders/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`, { method: 'DELETE' }),
   financeSummary: (scenicAreaId, category = 'all') => request<FinanceSummary>(`/finance/summary${queryString({ scenicAreaId, dataScope, dataCategory: category })}`),
+  acceptanceCashOrder: (outTradeNo, scenicAreaId) => request<CashOrderRecord>(`/finance/acceptance-orders/${encodeURIComponent(outTradeNo)}${queryString({ scenicAreaId })}`),
   settlements: (query) => request<PageResult<Settlement>>(`/finance/settlements${queryString({ dataScope, dataCategory, ...query })}`),
   settlement: (id) => request<Settlement>(`/finance/settlements/${encodeURIComponent(id)}${queryString({ dataScope, dataCategory })}`),
   adjustSettlement: (id, input) => request<Settlement>(`/finance/settlements/${encodeURIComponent(id)}/adjustments`, { method: 'POST', body: JSON.stringify(input) }),

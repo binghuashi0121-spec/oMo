@@ -120,6 +120,32 @@ export interface Settlement extends CategorizedRecord {
   isDemo?: boolean;
 }
 
+export interface NotificationReceipt { id: string; at: string }
+
+export interface CashOrderRecord extends CategorizedRecord {
+  paymentId: string;
+  kind?: string;
+  campaignId?: string;
+  receiptConfirmedAt?: string | null;
+  tripId: string;
+  outTradeNo: string;
+  transactionId: string;
+  amountFen: number;
+  status: string;
+  refundStatus: string;
+  devicePurpose?: 'cancel' | 'pay';
+  payerAmountFen: number | null;
+  refundedFen: number;
+  paymentNotification: NotificationReceipt | null;
+  refunds: Array<{
+    refundNo: string;
+    wechatRefundId: string;
+    amountFen: number;
+    status: string;
+    refundNotification: NotificationReceipt | null;
+  }>;
+}
+
 export interface FinanceSummary {
   categoryTotals?: CategoryTotals;
   categoryAmounts?: CategoryTotals;
@@ -127,8 +153,7 @@ export interface FinanceSummary {
   cash?: {
     acceptanceReceivedFen?: number; acceptanceRefundedFen?: number; acceptancePaymentCount?: number; rentalReceivedFen?: number; receivedFen: number; refundedFen: number; pendingRefundFen: number; netReceivedFen: number; issueCount: number; paymentCount: number;
     reconciliationStatus: string; truncated: boolean;
-    records: Array<CategorizedRecord & { paymentId: string; kind?: string; campaignId?: string; receiptConfirmedAt?: string | null; tripId: string; outTradeNo: string; transactionId: string; amountFen: number; status: string; refundStatus: string;
-      refunds: Array<{ refundNo: string; wechatRefundId: string; amountFen: number; status: string }> }>;
+    records: CashOrderRecord[];
   };
   originalAmountCents: number;
   adjustmentAmountCents: number;

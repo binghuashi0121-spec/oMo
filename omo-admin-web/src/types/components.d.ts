@@ -11,6 +11,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AcceptanceCashLookup: typeof import('./../components/AcceptanceCashLookup.vue')['default']
     AppIcon: typeof import('./../components/AppIcon.vue')['default']
     CategoryBreakdown: typeof import('./../components/CategoryBreakdown.vue')['default']
     DataCategorySelect: typeof import('./../components/DataCategorySelect.vue')['default']

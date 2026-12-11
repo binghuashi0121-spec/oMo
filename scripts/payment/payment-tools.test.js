@@ -23,6 +23,20 @@ test('processing trade-bill refund cannot be treated as final arrival',()=>{
 const paidRow='2026-10-15 08:00:00,wxapp,123456,wx1,P1,SUCCESS,CNY,200.00,0,0,0.00,';
 const refundRow=day=>`${day} 00:01:00,wxapp,123456,wx1,P1,REFUND,CNY,0.00,R1,wxr1,180.00,SUCCESS`;
 
+test('a single-order review ignores unrelated same-app rows but flags conflicting linked identifiers', () => {
+  const otherPayment = paidRow.replace('wx1,P1', 'wx2,P2');
+  const scope = { onlyOutTradeNo: 'P1' };
+  const data = input([otherPayment, paidRow, refundRow('2026-10-15')]);
+  const result = reconcileBills({ ...data, ...scope, bills: [data] });
+  assert.equal(result.issueCount, 0);
+  assert.equal(result.paymentCount, 1);
+  assert.equal(result.refundCount, 1);
+  assert.ok(reconcileBill(data).issues.some(issue => issue.type === 'payment_mismatch'));
+  const conflict = input([paidRow, refundRow('2026-10-15').replace('wx1,P1', 'wx2,P2')]);
+  assert.ok(reconcileBill({ ...conflict, ...scope }).issues.some(issue => issue.type === 'refund_mismatch'));
+  assert.throws(() => reconcileBill({ ...data, onlyOutTradeNo: 'unrelated' }), /matching payment/);
+});
+
 test('the correct daily bill must contain each accepted refund linked to the supplied ledger',()=>{
   const args=input([paidRow]);
   const result=reconcileBill(args);

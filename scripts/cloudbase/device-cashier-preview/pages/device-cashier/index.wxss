@@ -1,0 +1,13 @@
+page { background: #f5f2ed; color: #262722; }
+.cashier { padding: 32rpx 28rpx calc(40rpx + env(safe-area-inset-bottom)); }
+.card { margin-bottom: 24rpx; padding: 32rpx; border-radius: 20rpx; background: #fff; }
+.title, .instructions, .state, .order, .detail { display: block; }
+.title { font-size: 36rpx; font-weight: 600; }
+.instructions, .detail, .notice { font-size: 28rpx; line-height: 1.6; }
+.instructions { margin-top: 8rpx; color: #51554a; }
+.state { margin-top: 24rpx; font-size: 30rpx; font-weight: 600; }
+.order { margin: 8rpx 0; color: #51554a; font-size: 24rpx; overflow-wrap: anywhere; }
+.action, .secondary { width: 100%; margin-top: 20rpx; border-radius: 12rpx; font-size: 30rpx; }
+.action { background: #345440; color: #fff; }
+.secondary { background: #fff; color: #345440; }
+.notice { margin-bottom: 20rpx; padding: 20rpx 24rpx; background: #fff4dc; border-radius: 12rpx; }

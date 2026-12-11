@@ -1,5 +1,52 @@
-export interface CashPayment { _id: string; kind?: string; campaignId?: string; receiptConfirmedAt?: string; provider?: string; status: string; scenicAreaId: string; amountFen: number; transactionId?: string; outTradeNo?: string; tripId?: string; refundStatus?: string }
-export interface CashRefund { _id: string; paymentId: string; status: string; scenicAreaId: string; amountFen: number; outRefundNo?: string; refundId?: string; tripId?: string }
+export interface CashPayment {
+  _id: string;
+  kind?: string;
+  campaignId?: string;
+  receiptConfirmedAt?: string | Date;
+  provider?: string;
+  status: string;
+  scenicAreaId: string;
+  amountFen: number;
+  transactionId?: string;
+  outTradeNo?: string;
+  tripId?: string;
+  refundStatus?: string;
+  payerAmountFen?: number;
+  devicePurpose?: 'cancel' | 'pay';
+  paymentNotifiedAt?: string | Date;
+  paymentNotificationId?: string;
+  paymentNotificationTransactionId?: string;
+}
+
+export interface CashRefund {
+  _id: string;
+  paymentId: string;
+  status: string;
+  scenicAreaId: string;
+  amountFen: number;
+  outRefundNo?: string;
+  refundId?: string;
+  tripId?: string;
+  refundNotifiedAt?: string | Date;
+  refundNotificationId?: string;
+}
+
+function receiptTime(value?: Date | string) {
+  const timestamp = value instanceof Date ? value.getTime() : Date.parse(value || '');
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+}
+
+function notificationReceipt(id?: string, at?: string | Date) {
+  const timestamp = receiptTime(at);
+  return typeof id === 'string' && id && timestamp ? { id, at: timestamp } : null;
+}
+
+function paidByCustomer(payment: CashPayment, valid: boolean) {
+  if (payment.status === 'pending' || payment.status === 'closed') return 0;
+  const value = payment.payerAmountFen;
+  return valid && typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= payment.amountFen
+    ? value : null;
+}
 export function summarizeCash(payments: CashPayment[], refunds: CashRefund[], truncated = false) {
   const validAmount = (n: number) => Number.isSafeInteger(n) && n > 0;
   const seen = new Set<string>();
@@ -30,7 +77,13 @@ export function summarizeCash(payments: CashPayment[], refunds: CashRefund[], tr
   const receivedFen = [...paid.values()].reduce((sum,p) => sum + p.amountFen, 0);
   return { acceptanceReceivedFen, acceptanceRefundedFen, acceptancePaymentCount: acceptanceIds.size, rentalReceivedFen: [...paid.values()].filter(p => !acceptanceIds.has(p._id)).reduce((sum,p) => sum + p.amountFen,0), receivedFen, refundedFen, pendingRefundFen, netReceivedFen: receivedFen - refundedFen, issueCount, paymentCount: paid.size,
     reconciliationStatus: 'wechat_bill_not_verified' as const, truncated,
-    records: payments.filter(p => p.provider === 'wechat').slice(0, 200).map(p => ({ paymentId: p._id, kind: p.kind || 'deposit', campaignId: p.campaignId || '', receiptConfirmedAt: p.receiptConfirmedAt || null, tripId: p.tripId || '', outTradeNo: p.outTradeNo || '',
+    records: payments.filter(p => p.provider === 'wechat').slice(0, 200).map(p => ({ paymentId: p._id, kind: p.kind || 'deposit', campaignId: p.campaignId || '', receiptConfirmedAt: receiptTime(p.receiptConfirmedAt), tripId: p.tripId || '', outTradeNo: p.outTradeNo || '',
+      devicePurpose: p.devicePurpose, payerAmountFen: paidByCustomer(p, paid.has(p._id)), refundedFen: refundedPerPayment.get(p._id) || 0,
+      paymentNotification: paid.has(p._id) && p.transactionId && p.paymentNotificationTransactionId === p.transactionId
+        ? notificationReceipt(p.paymentNotificationId, p.paymentNotifiedAt) : null,
       transactionId: p.transactionId || '', amountFen: p.amountFen, status: p.status, refundStatus: p.refundStatus || '',
-      refunds: refunds.filter(r => r.paymentId === p._id).map(r => ({ refundNo: r.outRefundNo || '', wechatRefundId: r.refundId || '', amountFen: r.amountFen, status: r.status })) })) };
+      refunds: refunds.filter(r => r.paymentId === p._id && r.scenicAreaId === p.scenicAreaId).map(r => ({
+        refundNo: r.outRefundNo || '', wechatRefundId: r.refundId || '', amountFen: r.amountFen, status: r.status,
+        refundNotification: notificationReceipt(r.refundNotificationId, r.refundNotifiedAt),
+      })) })) };
 }

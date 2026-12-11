@@ -6,7 +6,14 @@ const local = path.join(repo, '.local-workspace');
 const source = path.join(repo, 'omo-mini-program');
 const appId = 'wx5a2a75a6b09155e7';
 const envId = 'omo-new-staging-d8fzvpuu8a129872';
-const page = 'pages/phase-one-simulation/index';
+const [option, ...extra] = process.argv.slice(2);
+if (extra.length || (option !== undefined && option !== '--cashier')) {
+  throw new Error('Use assemble.cjs [--cashier]');
+}
+const cashier = option === '--cashier';
+const pageDir = cashier ? 'device-cashier' : 'phase-one-simulation';
+const page = 'pages/' + pageDir + '/index';
+const entryLabel = cashier ? '微信支付联调' : '模拟订单联调';
 const frontendExtensions = new Set(['.js', '.json', '.wxml', '.wxss', '.wxs', '.png', '.svg']);
 const artworkNotices = new Set(['LICENSE-WeUI.txt', 'NOTICE-WeUI.txt']);
 
@@ -41,14 +48,18 @@ function overlayHome(destination) {
   const oldTemplate = fs.readFileSync(wxmlFile, 'utf8');
   let js = jsRaw.replace(/\r\n/g, '\n');
   js = replaceOnce(js, "const WECHAT_PHONE_LOGIN_FUNCTION = 'loginWithPhonePg';", [
-    "const { canOpenPhaseOneSimulation, PHASE_ONE_SIMULATION_PAGE } = require('../../utils/phaseOneSimulationPreview');",
+    cashier
+      ? "const { canOpenPhaseOneSimulation } = require('../../utils/phaseOneSimulationPreview');"
+      : "const { canOpenPhaseOneSimulation, PHASE_ONE_SIMULATION_PAGE } = require('../../utils/phaseOneSimulationPreview');",
     "const WECHAT_PHONE_LOGIN_FUNCTION = 'loginWithPhonePg';"
   ].join('\n'), 'home imports');
   js = replaceOnce(js, '    isLoggedIn: false,\n    useWechatPhoneLogin: false,',
     '    isLoggedIn: false,\n    simulationPageAvailable: false,\n    useWechatPhoneLogin: false,', 'home data');
   js = replaceOnce(js, '  async prepareSimulation() {', [
     '  onPhaseOneSimulationTap() {',
-    '    if (canOpenPhaseOneSimulation(getApp())) wx.navigateTo({ url: PHASE_ONE_SIMULATION_PAGE });',
+    cashier
+      ? "    if (canOpenPhaseOneSimulation(getApp())) wx.navigateTo({ url: '/" + page + "' });"
+      : '    if (canOpenPhaseOneSimulation(getApp())) wx.navigateTo({ url: PHASE_ONE_SIMULATION_PAGE });',
     '  },',
     '  async prepareSimulation() {'
   ].join('\n'), 'home action');
@@ -72,7 +83,7 @@ function overlayHome(destination) {
     '    <text>准备模拟车辆 · 测试环境</text>',
     '  </view>'
   ].join('\n');
-  const previewEntry = '  <button wx:if="{{isLoggedIn && simulationPageAvailable && !showLoginMask}}" class="phase-one-simulation-entry" catchtap="onPhaseOneSimulationTap" aria-label="模拟订单联调">模拟订单联调</button>';
+  const previewEntry = '  <button wx:if="{{isLoggedIn && simulationPageAvailable && !showLoginMask}}" class="phase-one-simulation-entry" catchtap="onPhaseOneSimulationTap" aria-label="' + entryLabel + '">' + entryLabel + '</button>';
   const wxml = replaceOnce(oldTemplate.replace(/\r\n/g, '\n'), previousEntry, previewEntry, 'home template');
   fs.writeFileSync(wxmlFile, oldTemplate.includes('\r\n') ? wxml.replace(/\n/g, '\r\n') : wxml);
   fs.appendFileSync(wxssFile, [
@@ -106,11 +117,13 @@ if (!Array.isArray(appConfig.pages) || appConfig.pages[0] !== 'pages/shouye2/sho
 }
 
 fs.mkdirSync(local, { recursive: true, mode: 0o700 });
-const destination = fs.mkdtempSync(path.join(local, 'oumo-phase-one-simulation-dev-'));
+const projectName = 'oumo-' + pageDir + '-dev';
+const destination = fs.mkdtempSync(path.join(local, projectName + '-'));
 for (const name of ['app.js', 'app.wxss', 'components', 'config', 'pages', 'pictures', 'styles', 'utils']) {
   copyFrontend(path.join(source, name), path.join(destination, name));
 }
-copyFrontend(path.join(__dirname, 'pages/phase-one-simulation'), path.join(destination, 'pages/phase-one-simulation'));
+const pageSource = cashier ? path.join(__dirname, '../device-cashier-preview/pages') : path.join(__dirname, 'pages');
+copyFrontend(path.join(pageSource, pageDir), path.join(destination, 'pages', pageDir));
 copyFrontend(path.join(__dirname, 'utils/phaseOneSimulationPreview.js'), path.join(destination, 'utils/phaseOneSimulationPreview.js'));
 overlayHome(destination);
 
@@ -118,11 +131,13 @@ appConfig.pages.splice(1, 0, page);
 fs.writeFileSync(path.join(destination, 'app.json'), JSON.stringify(appConfig, null, 2) + '\n');
 fs.writeFileSync(path.join(destination, 'project.config.json'), JSON.stringify({
   appid: appId,
-  projectname: 'oumo-phase-one-simulation-dev',
+  projectname: projectName,
   compileType: 'miniprogram',
   miniprogramRoot: './',
-  description: '鸥眸模拟订单联调私有开发预览',
-  setting: { ...project.setting, minified: true },
+  description: '鸥眸' + entryLabel + '私有开发预览',
+  setting: cashier
+    ? { ...project.setting, minified: true, uploadWithSourceMap: false }
+    : { ...project.setting, minified: true },
   packOptions: project.packOptions
 }, null, 2) + '\n');
 process.stdout.write(destination + '\n');

@@ -267,6 +267,10 @@ export const mockApi: AdminApi = {
       trend: [6, 5, 4, 3, 2, 1, 0].map((daysAgo, index) => ({ date: new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10), amountCents: category ? 0 : 1800 + index * 410 + (index % 2) * 680 })),
     };
   },
+  async acceptanceCashOrder() {
+    await pause();
+    throw new Error('当前范围内没有这笔微信资金验收单');
+  },
   async settlements(query) {
     await pause(); const page = query.page || 1; const pageSize = query.pageSize || 20;
     let items = scoped(settlements, query.scenicAreaId);

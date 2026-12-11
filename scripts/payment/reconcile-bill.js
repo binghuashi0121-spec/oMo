@@ -35,7 +35,7 @@ function refundBillDay(refund) {
 }
 const inBillScope = (payment, mchId, appId) => payment.provider === 'wechat' && payment.mchId === mchId && payment.appId === appId;
 
-function reconcileBill({ bytes, hashValue, billDate, mchId, appId, payments, refunds }) {
+function reconcileBill({ bytes, hashValue, billDate, mchId, appId, payments, refunds, onlyOutTradeNo }) {
   if (!Buffer.isBuffer(bytes) || !/^[a-fA-F0-9]{40}$/.test(hashValue || '') || crypto.createHash('sha1').update(bytes).digest('hex') !== hashValue.toLowerCase()) throw new Error('Bill digest mismatch');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(billDate || '') || !mchId || !appId) throw new Error('Bill scope required');
   const rows = csvRows(bytes.toString('utf8')), header = rows.shift();
@@ -47,11 +47,20 @@ function reconcileBill({ bytes, hashValue, billDate, mchId, appId, payments, ref
   const byPay = new Map(payments.filter(inScope).map(p => [p.outTradeNo, p]));
   const byPaymentId = new Map(payments.map(p => [p._id, p]));
   const byRefund = new Map(refunds.map(r => [r.outRefundNo, r]));
+  const target = onlyOutTradeNo === undefined ? null : byPay.get(onlyOutTradeNo);
+  if (onlyOutTradeNo !== undefined && (!target || !target.transactionId || payments.length !== 1 ||
+    refunds.some(refund => refund.paymentId !== target._id))) {
+    throw new Error('Single-order reconciliation requires the matching payment and its refunds');
+  }
+  const refundIds = new Set(refunds.map(r => r.refundId).filter(Boolean));
   for (const values of rows) {
     if (values[0] === '总交易单数') break;
     if (values.length !== header.length) throw new Error('Incomplete bill row');
     const entry = Object.fromEntries(header.map((name, i) => [name, values[i]]));
     if (entry['公众账号ID'] !== appId || entry['商户号'] !== mchId) continue; // Other apps on the merchant are out of this application's scope.
+    // Match any linked identifier so a conflicting order number is still reported.
+    if (target && entry['商户订单号'] !== target.outTradeNo && entry['微信订单号'] !== target.transactionId &&
+      !byRefund.has(entry['商户退款单号']) && !refundIds.has(entry['微信退款单号'])) continue;
     if (!entry['交易时间'].startsWith(billDate) || entry['货币种类'] !== 'CNY') { issues.push({ type: 'bill_scope_mismatch' }); continue; }
     const number = entry['商户订单号'], p = byPay.get(number);
     if (entry['交易状态'] === 'SUCCESS') {
@@ -92,13 +101,13 @@ function reconcileBill({ bytes, hashValue, billDate, mchId, appId, payments, ref
     conclusion: issues.length ? 'requires_review' : 'matched_supplied_ledger', databaseModified: false };
 }
 
-function reconcileBills({ bills, mchId, appId, payments, refunds }) {
+function reconcileBills({ bills, mchId, appId, payments, refunds, onlyOutTradeNo }) {
   if (!Array.isArray(bills) || !bills.length) throw new Error('At least one signed bill is required');
   const dates = new Set();
   const reports = bills.map(({ billDate, bytes, hashValue }) => {
     if (dates.has(billDate)) throw new Error('Duplicate bill date');
     dates.add(billDate);
-    return reconcileBill({ billDate, bytes, hashValue, mchId, appId, payments, refunds });
+    return reconcileBill({ billDate, bytes, hashValue, mchId, appId, payments, refunds, onlyOutTradeNo });
   });
   const requiredBillDates = new Set(reports.flatMap(report => report.requiredRefundBillDates));
   const issues = reports.flatMap(report => report.issues.map(issue => ({ ...issue, billDate: report.billDate })));

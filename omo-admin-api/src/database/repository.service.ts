@@ -65,11 +65,13 @@ export class RepositoryService implements OnModuleInit {
   isCloudbase() { return this.driver === 'cloudbase'; }
   rawDatabase() { this.initialize(); return this.db; }
 
-  private async all(collection: string, limit = 10_000): Promise<DocumentRecord[]> {
+  private async all(collection: string, limit = 10_000, where?: DocumentRecord): Promise<DocumentRecord[]> {
     this.initialize();
     const rows: DocumentRecord[] = []; const pageSize = 100;
+    const ref = this.db.collection(collection);
+    const query = where ? ref.where(where) : ref;
     for (let skip = 0; rows.length < limit; skip += pageSize) {
-      const result = await this.db.collection(collection).skip(skip).limit(Math.min(pageSize, limit - rows.length)).get();
+      const result = await query.skip(skip).limit(Math.min(pageSize, limit - rows.length)).get();
       const page = Array.isArray(result?.data) ? result.data : result?.data ? [result.data] : [];
       rows.push(...page);
       if (page.length < pageSize) break;
@@ -353,6 +355,19 @@ export class RepositoryService implements OnModuleInit {
     const start = (input.page - 1) * input.pageSize;
     return { items: rows.slice(start, start + input.pageSize), total: rows.length, page: input.page, pageSize: input.pageSize, ...metadata };
   }
+  async acceptanceCashOrder(outTradeNo: string, scopedArea?: string) {
+    if (!/^[A-Za-z0-9_-]{1,32}$/.test(outTradeNo)) throw new BadRequestException('请输入完整商户支付单号');
+    if (!this.isCloudbase()) return null;
+    const scope = scopedArea && scopedArea !== 'all' ? { scenicAreaId: scopedArea } : {};
+    const payments = await this.all('payment_orders', 2, { ...scope, outTradeNo, provider: 'wechat', kind: 'payment_acceptance' });
+    if (!payments.length) return null;
+    if (payments.length !== 1) throw new ServiceUnavailableException('该商户支付单号对应多条记录，请核对台账');
+    const [payment] = payments;
+    const refunds = await this.all('payment_refunds', 10001, { paymentId: payment._id, scenicAreaId: payment.scenicAreaId });
+    if (refunds.length > 10000) throw new ServiceUnavailableException('退款记录超出核对范围');
+    return summarizeCash(payments as any, refunds as any).records[0];
+  }
+
   async paymentCash(scopedArea?: string, dataCategory?: DataCategoryFilter) {
     if (!this.isCloudbase()) return summarizeCash([], []);
     // Missing collections are a deployment error, not evidence of zero real money.
