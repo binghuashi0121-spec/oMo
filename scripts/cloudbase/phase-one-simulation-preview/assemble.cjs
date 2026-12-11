@@ -7,13 +7,14 @@ const source = path.join(repo, 'omo-mini-program');
 const appId = 'wx5a2a75a6b09155e7';
 const envId = 'omo-new-staging-d8fzvpuu8a129872';
 const [option, ...extra] = process.argv.slice(2);
-if (extra.length || (option !== undefined && option !== '--cashier')) {
-  throw new Error('Use assemble.cjs [--cashier]');
+if (extra.length || (option !== undefined && !['--cashier', '--ride'].includes(option))) {
+  throw new Error('Use assemble.cjs [--cashier|--ride]');
 }
 const cashier = option === '--cashier';
-const pageDir = cashier ? 'device-cashier' : 'phase-one-simulation';
+const ride = option === '--ride';
+const pageDir = ride ? 'scan-ride' : cashier ? 'device-cashier' : 'phase-one-simulation';
 const page = 'pages/' + pageDir + '/index';
-const entryLabel = cashier ? '微信支付联调' : '模拟订单联调';
+const entryLabel = ride ? '首页扫码模拟行程' : cashier ? '微信支付联调' : '模拟订单联调';
 const frontendExtensions = new Set(['.js', '.json', '.wxml', '.wxss', '.wxs', '.png', '.svg']);
 const artworkNotices = new Set(['LICENSE-WeUI.txt', 'NOTICE-WeUI.txt']);
 
@@ -122,12 +123,15 @@ const destination = fs.mkdtempSync(path.join(local, projectName + '-'));
 for (const name of ['app.js', 'app.wxss', 'components', 'config', 'pages', 'pictures', 'styles', 'utils']) {
   copyFrontend(path.join(source, name), path.join(destination, name));
 }
-const pageSource = cashier ? path.join(__dirname, '../device-cashier-preview/pages') : path.join(__dirname, 'pages');
-copyFrontend(path.join(pageSource, pageDir), path.join(destination, 'pages', pageDir));
 copyFrontend(path.join(__dirname, 'utils/phaseOneSimulationPreview.js'), path.join(destination, 'utils/phaseOneSimulationPreview.js'));
-overlayHome(destination);
-
-appConfig.pages.splice(1, 0, page);
+if (ride) {
+  require('../scan-ride-preview/assemble.cjs')(destination, appConfig);
+} else {
+  const pageSource = cashier ? path.join(__dirname, '../device-cashier-preview/pages') : path.join(__dirname, 'pages');
+  copyFrontend(path.join(pageSource, pageDir), path.join(destination, 'pages', pageDir));
+  overlayHome(destination);
+  appConfig.pages.splice(1, 0, page);
+}
 fs.writeFileSync(path.join(destination, 'app.json'), JSON.stringify(appConfig, null, 2) + '\n');
 fs.writeFileSync(path.join(destination, 'project.config.json'), JSON.stringify({
   appid: appId,
@@ -135,7 +139,7 @@ fs.writeFileSync(path.join(destination, 'project.config.json'), JSON.stringify({
   compileType: 'miniprogram',
   miniprogramRoot: './',
   description: '鸥眸' + entryLabel + '私有开发预览',
-  setting: cashier
+  setting: cashier || ride
     ? { ...project.setting, minified: true, uploadWithSourceMap: false }
     : { ...project.setting, minified: true },
   packOptions: project.packOptions

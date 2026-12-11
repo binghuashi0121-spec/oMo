@@ -9,11 +9,7 @@ const { PHASE_ONE_SIM_ID, simulationVehicleId, simulationEnabled } = require('./
 const POSITION_STALE_MS = 60 * 1000;
 const POSITION_FUTURE_TOLERANCE_MS = 5 * 1000;
 
-const { PRICING_VERSION, PARKING_FREE_MINUTES, PARKING_UNIT_PRICE, PARKING_UNIT_MINUTES, parkingCharges } = require('./tripPricing');
-const DRIVE_UNIT_PRICE = 0.5;
-const BASE_PRICE = 10;
-const BASE_KM = 1.5;
-const EXTRA_PRICE_PER_KM = 5;
+const { PRICING_VERSION, calculateTripFees } = require('./tripPricing');
 const DEPOSIT_AMOUNT = 200;
 
 function buildOrderNo(now = Date.now()) {
@@ -749,24 +745,9 @@ function registerTripGatewayRoutes(app, deps) {
         const startTime = getDate(trip.startTime);
         const endTime = new Date();
         const totalDurationMs = startTime ? Math.max(0, endTime.getTime() - startTime.getTime()) : 0;
-        const totalMinutes = Math.ceil(totalDurationMs / 1000 / 60);
-  
-        const parking = parkingCharges(runtimeData, endTime);
-        const parkingBlocks = parking.blocks;
-        const parkingFeeAmount = parking.amount;
-        // Match the page: total trip time remains billable during parking.
-        const timeFeeAmount = totalMinutes * DRIVE_UNIT_PRICE;
-  
-        let distanceFeeAmount = 0;
-        if (distanceKm <= BASE_KM) {
-          distanceFeeAmount = BASE_PRICE;
-        } else {
-          const extraKm = distanceKm - BASE_KM;
-          const extraUnits = Math.ceil(extraKm);
-          distanceFeeAmount = BASE_PRICE + extraUnits * EXTRA_PRICE_PER_KM;
-        }
-  
-        const totalFee = timeFeeAmount + distanceFeeAmount + parkingFeeAmount;
+        const fee = calculateTripFees(totalDurationMs, distanceMeters, runtimeData, endTime);
+        const totalMinutes = fee.timeFee.minutesCeil;
+        const totalFee = fee.total;
         const refundAmount = parseFloat(Math.max(0, DEPOSIT_AMOUNT - totalFee).toFixed(2));
         const extraPayAmount = parseFloat(Math.max(0, totalFee - DEPOSIT_AMOUNT).toFixed(2));
         const paymentStatus = extraPayAmount > 0 ? 'pending' : 'paid';
@@ -781,33 +762,7 @@ function registerTripGatewayRoutes(app, deps) {
           simulation: trip.simulation === true,
           pricingVersion: PRICING_VERSION,
           depositAmount: DEPOSIT_AMOUNT,
-          fee: {
-            timeFee: {
-              unitPrice: DRIVE_UNIT_PRICE,
-              minutesRaw: totalDurationMs / 60000,
-              minutesCeil: totalMinutes,
-              amount: parseFloat(timeFeeAmount.toFixed(2))
-            },
-            distanceFee: {
-              baseFee: BASE_PRICE,
-              baseKm: BASE_KM,
-              extraKmRaw: Math.max(0, distanceKm - BASE_KM),
-              extraKmCeil: Math.ceil(Math.max(0, distanceKm - BASE_KM)),
-              unitPrice: EXTRA_PRICE_PER_KM,
-              amount: parseFloat(distanceFeeAmount.toFixed(2))
-            },
-            parkingFee: {
-              unitPrice: PARKING_UNIT_PRICE,
-              blockMin: PARKING_UNIT_MINUTES,
-              freeMinutesPerSession: PARKING_FREE_MINUTES,
-              minutesCeil: parking.minutes,
-              billableMinutes: parking.billableMinutes,
-              blocksRaw: parking.billableMinutes / PARKING_UNIT_MINUTES,
-              blocksCeil: parkingBlocks,
-              amount: parseFloat(parkingFeeAmount.toFixed(2))
-            },
-            total: parseFloat(totalFee.toFixed(2))
-          },
+          fee,
           total: parseFloat(totalFee.toFixed(2)),
           originalAmountCents: Math.round(totalFee * 100),
           effectiveAmountCents: Math.round(totalFee * 100),

@@ -84,6 +84,34 @@ describe('raw source evidence', () => {
     expect(page.categoryTotals?.unverified).toBe(1);
   });
 
+  it('returns a simulated ride fare by order number without counting it as cash', async () => {
+    const { repository, rows } = snapshotRepository();
+    rows.trip_settlements.push({
+      _id: 'sim-settlement', orderId: 'trip-0', orderNo: 'SCAN-RIDE-01', scenicAreaId: 'tianmashan',
+      paymentProvider: 'demo', simulation: true, actualPaidFen: 0, paymentStatus: 'demo_paid',
+      originalAmountCents: 2900, fee: { timeFee: { amount: 6 }, distanceFee: { amount: 15 }, parkingFee: { amount: 8 } },
+    });
+    const query = { keyword: 'SCAN-RIDE-01', page: 1, pageSize: 10 };
+    const list = await repository.listSettlements({ ...query, dataCategory: 'test' });
+    expect(list.total).toBe(1);
+    const detail = await repository.findSettlement(list.items[0].id, 'all', 'test');
+    expect(detail).toMatchObject({
+      orderNo: 'SCAN-RIDE-01', effectiveAmountCents: 2900, simulationPaidCents: 0,
+      fare: { timeCents: 600, distanceCents: 1500, parkingCents: 800 },
+    });
+    expect((await repository.listSettlements({ ...query, dataCategory: 'business' })).total).toBe(0);
+    expect(await repository.paymentCash('all', 'all')).toMatchObject({ receivedFen: 0, paymentCount: 0 });
+  });
+
+  it('keeps missing fee components and legacy simulated receipts unknown', async () => {
+    const { repository, rows } = snapshotRepository();
+    rows.trip_settlements[0].fee = { timeFee: { amount: 0 }, distanceFee: { amount: -1 } };
+    const row = await repository.findSettlement('settlement-0', 'all', 'all');
+    expect(row?.fare).toEqual({ timeCents: 0, distanceCents: null, parkingCents: null });
+    expect(row?.simulationPaidCents).toBeUndefined();
+    expect((await repository.findSettlement('settlement-1', 'all', 'all'))?.fare).toBeUndefined();
+  });
+
   it('filters cash with its refunds and keeps acceptance separate from unreconciled business evidence', async () => {
     const { repository, rows } = snapshotRepository();
     rows.payment_orders = [

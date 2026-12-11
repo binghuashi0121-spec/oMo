@@ -103,6 +103,8 @@ export interface FinancialAdjustment {
 }
 
 export interface Settlement extends CategorizedRecord {
+  fare?: { timeCents: number | null; distanceCents: number | null; parkingCents: number | null };
+  simulationPaidCents?: number;
   id: string;
   scenicAreaId: string;
   orderId: string;

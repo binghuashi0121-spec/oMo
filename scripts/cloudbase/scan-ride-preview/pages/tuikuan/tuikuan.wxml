@@ -1,0 +1,21 @@
+<view class="omo-navigation-page omo-visual omo-refund oMo-flex-col page" style="padding-top:{{omoNavigationTop}}px">
+  <view class="group_2 oMo-flex-col">
+    <view wx:if="{{record}}" class="section_2 oMo-flex-col">
+      <view class="group_3 oMo-flex-row oMo-items-center">
+        <image class="image_3" src="../../pictures/tuikuan/bill.png" mode="aspectFit" />
+        <text class="text_4">行程已完成</text>
+      </view>
+      <view class="group_4 oMo-flex-col oMo-mt-10">
+        <view class="oMo-flex-row oMo-justify-between"><text class="font">订单编号</text><text class="font_2" user-select="true">{{record.orderNo}}</text></view>
+        <view class="oMo-flex-row oMo-justify-between"><text class="font">时长费</text><text class="font_2">¥{{record.timeFee}}</text></view>
+        <view class="oMo-flex-row oMo-justify-between"><text class="font">里程费</text><text class="font_2">¥{{record.distanceFee}}</text></view>
+        <view class="oMo-flex-row oMo-justify-between"><text class="font">临停费</text><text class="font_2">¥{{record.parkingFee}}</text></view>
+        <view class="oMo-flex-row oMo-justify-between"><text class="font">模拟结算总额</text><text class="font_2">¥{{record.totalFee}}</text></view>
+        <view class="oMo-flex-row oMo-justify-between"><text class="font">实际扣款</text><text class="font_2">¥{{record.actual}}</text></view>
+      </view>
+    </view>
+    <text wx:if="{{error}}" role="alert">{{error}}</text>
+    <button wx:if="{{!record}}" loading="{{working}}" disabled="{{working}}" bindtap="refresh">刷新结算记录</button>
+    <view class="text-wrapper oMo-flex-col oMo-justify-center oMo-items-center" bindtap="onClick"><text class="text_12">返回首页</text></view>
+  </view>
+</view>

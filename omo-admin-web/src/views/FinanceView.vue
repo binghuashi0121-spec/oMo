@@ -290,6 +290,14 @@ useVisiblePolling(refreshVisible, 15_000);
     <template v-if="selected">
       <div class="drawer-title-row"><div><p class="settlement-provider">{{ selected.paymentProvider === 'wechat' ? '微信关联结算' : '业务结算记录' }}</p><h2>{{ selected.orderNo }}</h2></div><el-tag type="info">{{ settlementStatus(selected) }}</el-tag></div>
       <p class="source-detail"><DataCategoryTag :category="selected.dataCategory" />{{ selected.categoryReason }}</p>
+      <el-descriptions v-if="selected.fare || selected.simulationPaidCents !== undefined" title="行程计费明细" :column="2" border class="detail-descriptions">
+        <template v-if="selected.fare">
+          <el-descriptions-item label="时长费">{{ selected.fare.timeCents === null ? '未记录' : money(selected.fare.timeCents) }}</el-descriptions-item>
+          <el-descriptions-item label="里程费">{{ selected.fare.distanceCents === null ? '未记录' : money(selected.fare.distanceCents) }}</el-descriptions-item>
+          <el-descriptions-item label="临停费">{{ selected.fare.parkingCents === null ? '未记录' : money(selected.fare.parkingCents) }}</el-descriptions-item>
+        </template>
+        <el-descriptions-item v-if="selected.simulationPaidCents !== undefined" label="模拟行程实付">{{ money(selected.simulationPaidCents) }}</el-descriptions-item>
+      </el-descriptions>
       <div class="finance-equation"><div><span>原始金额</span><strong>{{ money(selected.originalAmountCents) }}</strong></div><b>+</b><div><span>调账净额</span><strong>{{ money(selected.adjustmentAmountCents) }}</strong></div><b>=</b><div class="result"><span>有效应收</span><strong>{{ money(selected.effectiveAmountCents) }}</strong></div></div>
       <el-button type="primary" class="full-button" @click="startAdjustment"><AppIcon name="adjustment" />新增人工调账</el-button>
       <div class="subsection"><div class="subsection-head"><h3><AppIcon name="clock" />不可变流水</h3><span class="muted-text">{{ selected.adjustments?.length || 0 }} 条</span></div>

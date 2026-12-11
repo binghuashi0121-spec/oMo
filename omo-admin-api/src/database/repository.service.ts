@@ -11,6 +11,12 @@ import { memoryOrders, memoryScenics, memorySettlements, memoryVehicles } from '
 
 type DocumentRecord = Record<string, any>;
 
+function fareCents(yuan: unknown): number | null {
+  if (typeof yuan !== 'number' || yuan < 0) return null;
+  const cents = Math.round(yuan * 100);
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
 @Injectable()
 export class RepositoryService implements OnModuleInit {
   private readonly driver: 'memory' | 'cloudbase';
@@ -321,7 +327,22 @@ export class RepositoryService implements OnModuleInit {
       : rawPaymentStatus === 'demo_refunded' || rawPaymentStatus === 'refunded'
         ? 'demo_refunded'
         : 'demo_paid';
-    return { id: String(doc._id || doc.id || doc.settlementId), scenicAreaId: doc.scenicAreaId || 'tianmashan', orderId: String(doc.orderId || doc.tripId || ''), orderNo: String(doc.orderNo || doc.tripNo || doc.orderId || doc.tripId || ''), originalAmountCents: original, adjustmentAmountCents: 0, effectiveAmountCents: original, paymentStatus, settledAt: toIso(doc.settledAt || doc.endTime || doc.createdAt || doc.createTime), isDemo: Boolean(doc.isDemo) || !real, paymentProvider: real ? 'wechat' : 'demo', paymentId: real ? doc.paymentId : undefined, transactionId: real ? doc.transactionId : undefined, refundStatus: real ? doc.refundStatus : undefined };
+    const fare = doc.fee ? {
+      timeCents: fareCents(doc.fee.timeFee?.amount),
+      distanceCents: fareCents(doc.fee.distanceFee?.amount),
+      parkingCents: fareCents(doc.fee.parkingFee?.amount),
+    } : undefined;
+    const simulationPaidCents = doc.simulation === true && doc.paymentProvider === 'demo'
+      && Number.isSafeInteger(doc.actualPaidFen) && doc.actualPaidFen >= 0 ? doc.actualPaidFen : undefined;
+    return {
+      id: String(doc._id || doc.id || doc.settlementId), scenicAreaId: doc.scenicAreaId || 'tianmashan',
+      orderId: String(doc.orderId || doc.tripId || ''), orderNo: String(doc.orderNo || doc.tripNo || doc.orderId || doc.tripId || ''),
+      originalAmountCents: original, adjustmentAmountCents: 0, effectiveAmountCents: original, fare, simulationPaidCents,
+      paymentStatus, settledAt: toIso(doc.settledAt || doc.endTime || doc.createdAt || doc.createTime),
+      isDemo: Boolean(doc.isDemo) || !real, paymentProvider: real ? 'wechat' : 'demo',
+      paymentId: real ? doc.paymentId : undefined, transactionId: real ? doc.transactionId : undefined,
+      refundStatus: real ? doc.refundStatus : undefined,
+    };
   }
   private async allSettlements(dataScope: DataScope = 'all', dataCategory?: DataCategoryFilter, source?: SourceContext, rawOrders?: DocumentRecord[]): Promise<Settlement[]> {
     const raw = this.isCloudbase() ? await this.all('trip_settlements') : this.settlements;

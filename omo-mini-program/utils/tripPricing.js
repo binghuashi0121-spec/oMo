@@ -50,4 +50,23 @@ function parkingCharges(runtime = {}, endAt = Date.now()) {
   return result;
 }
 
-module.exports = { PRICING_VERSION, PARKING_FREE_MINUTES, PARKING_UNIT_MINUTES, PARKING_UNIT_PRICE, parkingSessionCharge, parkingCharges };
+// The simulated and ordinary non-cash flows display this same fare breakdown.
+function calculateTripFees(durationMs, distanceMeters, runtime, endTime) {
+  const minutes = Math.ceil(durationMs / 60000);
+  const extraKm = Math.max(0, distanceMeters / 1000 - 1.5);
+  const extraUnits = Math.ceil(extraKm);
+  const parking = parkingCharges(runtime, endTime);
+  const timeFee = { unitPrice: 0.5, minutesRaw: durationMs / 60000, minutesCeil: minutes, amount: minutes * 0.5 };
+  const distanceFee = {
+    baseFee: 10, baseKm: 1.5, extraKmRaw: extraKm, extraKmCeil: extraUnits,
+    unitPrice: 5, amount: 10 + extraUnits * 5
+  };
+  const parkingFee = {
+    unitPrice: PARKING_UNIT_PRICE, blockMin: PARKING_UNIT_MINUTES, freeMinutesPerSession: PARKING_FREE_MINUTES,
+    minutesCeil: parking.minutes, billableMinutes: parking.billableMinutes,
+    blocksRaw: parking.billableMinutes / PARKING_UNIT_MINUTES, blocksCeil: parking.blocks, amount: parking.amount
+  };
+  return { timeFee, distanceFee, parkingFee, total: timeFee.amount + distanceFee.amount + parkingFee.amount };
+}
+
+module.exports = { calculateTripFees, PRICING_VERSION, PARKING_FREE_MINUTES, PARKING_UNIT_MINUTES, PARKING_UNIT_PRICE, parkingSessionCharge, parkingCharges };

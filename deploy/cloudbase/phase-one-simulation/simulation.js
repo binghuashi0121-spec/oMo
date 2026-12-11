@@ -178,4 +178,4 @@ async function runPhaseOneSimulation({ db, context, event, env, clock = Date.now
   }
 }
 
-module.exports = { runPhaseOneSimulation };
+module.exports = { runPhaseOneSimulation, accountContext, authorize, readDoc, batchReferences, insertDocument, updateDocument, matchesVehicle };
