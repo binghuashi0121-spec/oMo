@@ -74,7 +74,6 @@ oMo/
 │   ├── config/ · utils/                环境、业务调用、计费和地图
 │   ├── cloudfunctions/                 登录、身份、行程等云函数
 │   ├── database_import/ · .cloudbase/  导入文件与开发配置
-│   ├── backend/                        早期 Express 模拟接口
 │   └── tests/                          小程序与预览回归
 ├── omo-admin-web/                      Vue 3 运营前端
 │   ├── src/
@@ -116,9 +115,16 @@ oMo/
 ├── README.md · 总的计划.md             仓库入口与开发路线
 ├── PRODUCT.md · DESIGN.md              产品和设计约定
 ├── package.json                        跨项目命令
-├── osm_mqtt_viewer.py · send_manual_mode.py   独立 Python 工具
-└── .gitignore · .vscode/ · __pycache__/      忽略规则、编辑器设置和历史缓存
+├── osm_mqtt_viewer.py · send_manual_mode.py   实车调试工具（已归档）
+└── .gitignore · .vscode/                      忽略规则与编辑器设置
 ```
+
+## 归档的实车调试工具
+
+以下两份脚本保留在根目录，方便现场团队回查。它们可以向车辆发送 MQTT 指令，本机模拟和自动化回归均无需运行。现场人员是否仍在使用，留待后续核实。
+
+- [osm_mqtt_viewer.py](../osm_mqtt_viewer.py) 提供地图、车辆消息与调试操作。
+- [send_manual_mode.py](../send_manual_mode.py) 用于切换手动驾驶模式。脚本按所在目录定位 Bridge 的本地配置，移动前须同步检查路径。
 
 ## 本地验证
 

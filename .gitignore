@@ -27,3 +27,7 @@ omo-mqtt-bridge/.env.*
 .secrets/
 .DS_Store
 deploy/payment/*.local.json
+
+# Python bytecode
+__pycache__/
+*.pyc

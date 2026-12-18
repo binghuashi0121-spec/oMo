@@ -28,6 +28,7 @@
 - 改首页、微信登录、扫码行程和财务页面时，先看[功能对应的源文件](docs/repository-map.md#按要改的功能找代码)。
 - 看到不同的订单时，核对[预览入口与数据来源](docs/repository-map.md#五种容易混淆的入口)。管理 API 默认用内存，本机 Park 用 SQLite，新 AppID 专项预览使用目标 CloudBase。
 - 服务器准备请查看[独立 Park 服务](docs/park-server-foundation.md)和[原站保护与恢复](docs/server-preflight-and-recovery.md)。运行检查不会部署服务器。
+- 两份实车调试脚本已[原地归档](docs/repository-map.md#归档的实车调试工具)。本机演练请选择 `sim:open` 或 `park:open`，无需运行实车脚本。
 
 ## 开发备注
 

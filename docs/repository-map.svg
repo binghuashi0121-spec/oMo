@@ -124,5 +124,5 @@
     <text x="662" y="32" class="mono file white">npm run server:check</text>
     <text x="955" y="32" class="white" font-size="17">离线验证，未接入管理 API</text>
   </g>
-  <text x="36" y="860" class="label small">根目录还放有 package.json、README.md、总的计划.md、产品与设计说明、Python 工具和编辑器配置。</text>
+  <text x="36" y="860" class="label small">根目录还放有 package.json、README.md、总的计划.md、产品与设计说明和编辑器配置。两份 Python 实车调试工具已原地归档。</text>
 </svg>
