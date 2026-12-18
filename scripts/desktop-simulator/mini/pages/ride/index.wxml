@@ -1,0 +1,79 @@
+<view class="wrap">
+  <view class="brand"><image class="logo" src="/oMo_logo.png" mode="aspectFit"/><text>本机演练 · 无需付款</text></view>
+  <view wx:if="{{error}}" id="message" class="error" role="alert" bindtap="clearError">{{error}} · 点击刷新</view>
+  <view wx:if="{{!ready && !error}}" class="message">正在获取本机车辆…</view>
+  <block wx:if="{{ready}}">
+    <view class="row headline"><view class="title" id="status">{{dismissed || phase === 'cancelled' ? '扫码用车' : status}}</view>
+      <text class="badge">{{offline ? '连接中断' : (paused ? '时间已暂停' : rate+' 倍速')}}</text></view>
+    <view class="order" wx:if="{{orderNo && !dismissed && phase !== 'cancelled'}}" id="order-number">{{orderNo}}</view>
+    <view wx:if="{{pilot}}" class="sub">联调场景 {{scene}} · {{elapsed}}</view>
+    <view class="vehicle">
+      <view><view class="name">{{site}}</view><view class="plate">{{vehicle}}</view>
+        <view wx:if="{{!hidden}}" class="sub">{{battery}}% 电量 · {{speed}} km/h</view></view>
+      <image mode="aspectFit" class="car" src="/car.png"/>
+    </view>
+    <view class="location row"><text>{{position}}</text>
+      <button wx:if="{{detail && !dismissed}}" id="toggle-map" class="map-link" bindtap="toggleMap">{{showMap ? '收起轨迹' : '查看轨迹'}}</button>
+    </view>
+    <view wx:if="{{showMap && detail && !dismissed}}" class="rider-route">
+      <canvas type="2d" id="route-canvas"></canvas>
+      <view>蓝线为本单轨迹，橙点为最近有效位置</view>
+    </view>
+    <view wx:if="{{phase === 'return_pending'}}" class="accepted" id="pending">
+      <view class="section">已受理还车 · 新增费用已暂停</view>
+      <view>计费截至用车 {{cutoff}} · 车辆继续占用</view>
+      <view>{{uncertain?'里程存在差异，等待核查。':canEnd?'已确认停稳和里程，可核对原金额后完成还车。':'正在等待车辆恢复通信和停稳确认。'}}</view>
+    </view>
+    <view wx:elif="{{canRequestReturn}}" class="error">车辆离线，当前里程暂不增加。申请还车并收到后台确认后停止新增费用。</view>
+    <view wx:elif="{{uncertain}}" class="error">恢复后里程仍需核查，暂不能结算。</view>
+    <view wx:elif="{{blocked && phase !== 'completed'}}" class="error">{{blocked}} · 请在模拟控制台检查车辆</view>
+    <view wx:elif="{{delayed && phase !== 'completed'}}" class="hint">车辆上报延迟。显示上次有效数据，恢复通信后可确认取还车。</view>
+    <view wx:elif="{{low && phase !== 'completed'}}" class="hint">电量不足，暂不可起步。用车中可在停稳并结束临停后还车。</view>
+    <view wx:if="{{!phase || dismissed || phase === 'cancelled'}}" class="panel">
+      <view class="section">选择模拟车辆</view>
+      <view class="row input"><input placeholder="请输入模拟车号" id="vehicle-id" value="{{typed}}" bindinput="typeCode" maxlength="32"/>
+        <button class="fill" id="fill" bindtap="fill">填入车号</button></view>
+      <view class="hint">{{hidden?'本次未取到车，请等待车辆释放。':available ? '本机游客已就绪，可直接使用演练车号。' : '车辆暂不可用，请检查电量与通信。'}}</view>
+      <button class="primary" id="reserve" disabled="{{!available || offline || working}}" bindtap="reserve">确认车号</button>
+      <button class="secondary" id="scan" bindtap="scan" disabled="{{!available || offline || working}}">扫描车辆二维码</button>
+    </view>
+    <view wx:elif="{{phase === 'waiting'}}" class="panel">
+      <view class="section">确认本次用车</view>
+      <view class="row"><text>用车时长</text><text>每分钟 ¥0.50</text></view>
+      <view class="row"><text>基础里程</text><text>1.5 公里内 ¥10</text></view>
+      <view class="row"><text>超出里程</text><text>每公里 ¥5</text></view>
+      <view class="row"><text>每次临停</text><text>前 5 分钟免费</text></view>
+      <view class="hint">停稳后开始临停计时，超过免费时长每 5 分钟 ¥8。各项不足一个计费单位按一个单位计算。</view>
+      <button class="primary" id="start" disabled="{{offline || working || !canStart}}" bindtap="start">确认上车</button>
+      <button class="secondary" id="cancel" disabled="{{offline || working || !canCancel}}" bindtap="cancel">取消取车</button>
+    </view>
+    <view wx:elif="{{detail}}" class="panel">
+      <view class="row total"><text>{{phase === 'completed' ? '模拟结算' : reviewed?'停费时金额':'预估费用'}}</text><text id="total">¥{{detail.total}}</text></view>
+      <view class="row"><text>用车 {{detail.duration}}</text><text>¥{{detail.time}}</text></view>
+      <view class="row"><text>行驶 {{detail.km}} km</text><text>¥{{detail.distance}}</text></view>
+      <view class="row"><text>临停 {{detail.count}} 次 · {{detail.parking}}</text><text>¥{{detail.extra}}</text></view>
+      <view class="row actual"><text>实际扣款</text><text id="paid">¥{{detail.paid}}</text></view>
+      <button wx:if="{{phase === 'completed'}}" id="again" class="primary" bindtap="again">回到用车页</button>
+      <button wx:elif="{{canRequestReturn}}" class="primary" id="offline-end" disabled="{{offline || working}}" bindtap="requestReturn">申请离线还车</button>
+      <block wx:elif="{{phase === 'return_pending'}}">
+        <button class="primary" id="ask-end" disabled="{{offline || working || !canEnd}}" bindtap="askEnd">{{canEnd?'核对金额并还车':'等待核查'}}</button>
+      </block>
+      <block wx:else>
+        <view class="hint" wx:if="{{phase === 'stopping'}}">正在等待停稳确认，临停尚未计时。{{paused ? '请在控制台推进模拟时间。' : ''}}</view>
+        <view class="hint" wx:elif="{{phase === 'parked'}}">本次临停 {{detail.current}}，恢复后请从控制台起步。</view>
+        <view class="hint" wx:else>{{canEnd ? '车辆已停稳，可在控制台起步或在这里还车。' : '还车前请在控制台停车，等待有效的停稳上报。'}}</view>
+        <button id="parking" class="secondary" bindtap="toggleParking" disabled="{{offline || working || phase === 'stopping' || (phase === 'parked' && !canResume)}}">{{phase === 'parked' ? '结束临停' : phase === 'stopping' ? '等待停稳' : '临时停车'}}</button>
+        <button id="ask-end" class="primary" bindtap="askEnd" disabled="{{offline || working || !canEnd}}">还车</button>
+      </block>
+    </view>
+  </block>
+  <view wx:if="{{confirm}}" class="shade">
+    <view class="sheet">
+      <view class="title">确认还车？</view>
+      <view class="row"><text>{{detail.km}} km · {{detail.duration}}</text><text>模拟结算 ¥{{detail.total}}</text></view>
+      <view class="hint">结束后将保存模拟结算并释放车辆。实际扣款为 ¥0.00。</view>
+      <button id="end" class="primary" disabled="{{offline || working || !canEnd}}" bindtap="end">确认还车</button>
+      <button class="secondary" bindtap="keep">继续用车</button>
+    </view>
+  </view>
+</view>

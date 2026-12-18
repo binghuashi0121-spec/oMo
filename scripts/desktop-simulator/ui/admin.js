@@ -1,0 +1,10 @@
+import { createApp } from 'vue';
+import { createPinia } from 'pinia';
+import 'element-plus/es/components/message/style/css';
+import '@/styles/main.css';
+import '@/styles/optimizations.css';
+import '@/styles/workspace-redesign.css';
+import Operations from './Operations.vue';
+import './shared.css';
+import './operations.css';
+createApp(Operations).use(createPinia()).mount('#app');

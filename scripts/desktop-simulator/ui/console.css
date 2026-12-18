@@ -1,0 +1,135 @@
+.admin-link {display:flex;align-items:center;gap:7px;color:#485360;text-decoration:none;font-weight:550;min-height:34px}
+.admin-link:hover {color:var(--orange)}
+.console-app .btn,.console-app .icon-btn,.toggle,.toggle button,.sim-clock,.clock-readout,.jump fieldset,.jump label,.setting-title,
+.vehicle-title,.pick-destination,.fault-trigger,.battery-setting,.fault-list button {display:flex;align-items:center}
+.console-app .btn,.console-app .icon-btn {justify-content:center;gap:7px;min-height:38px;padding:0 14px;border:1px solid #dbe0e5;border-radius:8px;background:white;white-space:nowrap;font-weight:550}
+.console-app .icon-btn {padding:0;width:36px;border:none}
+.console-app .btn:hover:not(:disabled),.console-app .icon-btn:hover {background:#f5f6f7;border-color:#bbc4ca}
+.console-app .btn.accent {background:var(--orange);border-color:var(--orange);color:white}
+.console-app .btn.accent:hover:not(:disabled) {background:#9e3509;border-color:#9e3509}
+.console-app .btn.danger {color:white;background:var(--red)}
+.console-app .btn.danger:hover:not(:disabled) {background:#992520}
+.console-app .btn:disabled {background:#f1f3f5;border-color:#e2e5e9;color:#697581}
+.console-app .btn.accent:disabled {background:#feece1;border-color:#feece1;color:#96644d}
+.console-app :is(select,input[type=number]) {min-height:36px;border:1px solid #d8dde3;border-radius:7px;background:#fff;padding:0 6px;max-width:100%}
+.console-app input[type=number] {width:76px;text-align:center}
+.console-app .sim-clock {padding:14px var(--inner);gap:16px;flex-wrap:wrap}
+.clock-readout {gap:12px}
+.clock-readout>.app-icon {width:28px;height:28px;color:var(--orange);stroke-width:1.6}
+.clock-readout div {display:grid}
+.clock-readout time {font-size:24px;font-weight:640;line-height:1.2;letter-spacing:.01em}
+.clock-readout small {font-size:12px}
+.console-app .clock-switch {background:#27333b;color:white;border-color:#27333b}
+.console-app .clock-switch:hover:not(:disabled) {background:#3b4f59;border-color:#3b4f59}
+.toggle {background:#f1f3f5;padding:3px;gap:3px;border-radius:9px}
+.toggle button {min-height:32px;padding:0 12px;border-radius:7px;white-space:nowrap;justify-content:center;color:#52606b;font-weight:520;font-size:13px}
+.toggle button:hover:not(:disabled) {background:#e7ebee}
+.toggle button[aria-pressed=true],.toggle button[aria-pressed=true]:hover {background:white;color:var(--orange);box-shadow:0 1px 3px #1c2b3d1a;font-weight:650}
+.toggle button:disabled {cursor:not-allowed;color:#75808a}
+.rates button {min-width:44px}
+.jump {margin-left:auto}
+.jump fieldset {border:0;padding:0;gap:8px}
+.jump label {gap:7px;margin-left:4px}
+.jump label input {width:82px}
+.jump fieldset:disabled {color:var(--muted)}
+.drive-area,.review-row {display:grid;grid-template-columns:minmax(0,1fr) clamp(348px,29%,456px);gap:var(--gap)}
+.drive-area {min-height:clamp(478px,calc(100vh - 425px),855px)}
+.review-row {grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);align-items:start}
+.controls {display:flex;flex-direction:column}
+.vehicle-title {gap:8px;font-weight:640;font-size:15px;min-height:36px}
+.vehicle-title .app-icon:first-child {color:var(--orange);width:20px;height:20px}
+.vehicle-title .app-icon:last-child {color:var(--muted);width:15px;height:15px}
+.vehicle-title:hover {color:var(--orange)}
+.drive-options {padding:18px var(--inner) 12px;flex:auto}
+.setting-title,.pick-destination {justify-content:space-between;gap:8px;flex-wrap:wrap}
+.setting-title h3,.speed-title>label {font-size:14px;font-weight:600}
+.modes {margin:10px 0 8px;justify-content:space-evenly}
+.modes button {padding:0 5px;flex:1}
+.route-text,.drive-info {font-size:13px;color:var(--muted);line-height:1.6}
+.drive-options .route-text,.proposal {padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.profile button {min-height:29px;padding:0 13px}
+.speed-title {margin-top:12px}
+.speed-title span {font-size:13px;color:var(--muted)}
+.speed-title input[type=number] {font-size:16px;font-weight:600;color:var(--ink);width:78px;min-height:32px}
+.drive-options input[type=range] {width:100%;margin:10px 0 0;cursor:pointer;accent-color:var(--orange);height:19px}
+.speed-labels {display:flex;justify-content:space-between;line-height:1.2;color:var(--muted);font-size:12px;padding:0 3px}
+.drive-buttons {display:grid;grid-template-columns:3fr 2fr;gap:10px;margin:18px 0 9px}
+.drive-buttons .btn {min-height:42px;font-size:15px}
+.drive-info {min-height:40px}
+.fault-trigger {gap:9px;border-top:1px solid var(--line)!important;padding:0 var(--inner)!important;min-height:50px;font-weight:570;text-align:left}
+.fault-trigger span {margin-left:auto;font-size:13px;color:var(--green)}
+.fault-trigger .app-icon:first-child {color:var(--orange)}
+.fault-trigger:hover {background:#fcf8f5}
+.pick-destination {font-size:13px}
+.pick-destination+.pick-destination {margin-top:6px}
+.pick-destination .link {text-decoration:underline;text-underline-offset:3px}
+.end-row {justify-content:flex-end;gap:10px;margin-top:16px}
+.tools {width:min(500px,94vw);padding:0;margin:auto;border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 60px #19252e29;max-height:90vh;color:var(--ink)}
+.tools::backdrop {background:#14263152}
+.tools .sheet-heading {justify-content:space-between;position:sticky;top:0;background:white;z-index:1}
+.dialog-body {padding:4px var(--inner) 22px}
+.tools p {line-height:1.65;margin:12px 0}
+.tools .select-line {display:grid;grid-template-columns:78px minmax(0,1fr);align-items:center;margin:18px 0}
+.qr {display:grid;justify-items:center;text-align:center}
+.qr img {width:198px;height:198px}
+.qr b {font-size:19px}
+.qr p {max-width:320px;color:var(--muted)}
+.fault-list button {width:100%;gap:8px;text-align:left;min-height:60px;border-bottom:1px solid var(--line)!important}
+.fault-list span {display:grid;font-weight:570}
+.fault-list small {font-weight:420}
+.fault-list b {font-size:13px;font-weight:500;width:42px;color:var(--muted)}
+.fault-list i {display:flex;align-items:center;width:36px;height:21px;border-radius:12px;background:#a2acb5;padding:3px;margin-left:auto}
+.fault-list i:before {content:'';height:15px;width:15px;border-radius:50%;background:#fff}
+.fault-list button[aria-pressed=true] i {justify-content:flex-end;background:var(--orange)}
+.fault-list button[aria-pressed=true] b {color:var(--orange)}
+.battery-setting {gap:12px;flex-wrap:wrap;margin:16px 0}
+.battery-setting small {margin-left:auto}
+.tools .transport,.replay-result {background:var(--wash);padding:12px;border-radius:8px}
+.replay-result {margin-top:20px}
+@media(max-width:1280px),(max-height:780px){
+  .console-app .sim-clock {gap:12px;padding:10px var(--inner)}
+  .rates button {padding:0 8px;min-width:38px}
+  .clock-readout time {font-size:21px}
+  .clock-readout>.app-icon {height:23px;width:23px}
+  .jump .btn {padding:0 10px}
+  .drive-options {padding:12px var(--inner) 8px}
+  .drive-options .route-text,.proposal {padding-bottom:10px;margin-bottom:10px}
+  .speed-title {margin-top:6px}
+  .drive-options input[type=range] {margin-top:5px}
+  .drive-buttons {margin:12px 0 8px}
+  .drive-buttons .btn {min-height:38px}
+  .drive-info {min-height:22px}
+  .drive-area {min-height:418px}
+  .fault-trigger {min-height:42px}
+}
+@media(max-width:1120px) {
+  .drive-area {grid-template-columns:minmax(0,1fr) 336px}
+  .review-row {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+  .telemetry div:last-child dd small {display:block}
+  .jump {margin-left:0}
+  .console-app .sim-clock {justify-content:space-between}
+  .rates {margin-left:auto}
+  .fare-lines {grid-template-columns:1fr 1fr;gap:14px 0}
+  .fare-lines>div:nth-child(3) {border-left:none}
+}
+@media(max-width:940px) {
+  .review-row,.drive-area {grid-template-columns:minmax(0,1fr)}
+  .geo {min-height:360px}
+  .jump {width:100%}
+  .jump fieldset {flex-wrap:wrap}
+  .console-app .jump fieldset .btn {flex:auto}
+  .telemetry div:last-child dd small {display:inline}
+  .clock-readout .app-icon {display:none}
+}
+@media(max-width:610px) {
+  .rates {width:100%}
+  .rates button {flex:1;padding:0 5px}
+  .jump label {margin-left:0}
+  .console-app .jump fieldset .btn {font-size:13px;padding:0 6px}
+  .jump fieldset {gap:4px}
+  .jump label input[type=number] {width:58px}
+  .brand img {width:72px}
+  .vehicle-title {gap:4px;font-size:14px}
+}
+.console-app:has(.lab) .jump fieldset {flex-wrap:wrap}
+@media(max-width:750px){.console-app:has(.lab) .jump{margin-left:0}}

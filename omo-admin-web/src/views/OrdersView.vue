@@ -16,6 +16,7 @@ import CategoryBreakdown from '@/components/CategoryBreakdown.vue';
 import { emptyCategoryTotals } from '@/utils/data-category';
 import PageDataState from '@/components/PageDataState.vue';
 
+const props = defineProps<{ localReadOnly?: boolean }>();
 const emit = defineEmits<{ ready: [] }>();
 const appStore = useAppStore();
 const now = useTelemetryClock();
@@ -67,7 +68,7 @@ async function openOrder(value: unknown) {
 }
 
 async function saveNote() {
-  if (savingNote.value || deletingNoteId.value) return;
+  if (props.localReadOnly || savingNote.value || deletingNoteId.value) return;
   if (!selected.value || noteText.value.trim().length < 2) {
     ElMessage.warning('请输入至少 2 个字的内部备注');
     return;
@@ -92,7 +93,7 @@ async function saveNote() {
 
 async function deleteNote(note: OrderNote) {
   const order = selected.value;
-  if (!order || deletingNoteId.value || savingNote.value) return;
+  if (props.localReadOnly || !order || deletingNoteId.value || savingNote.value) return;
   const scenicAreaId = appStore.selectedScenicAreaId;
   const category = appStore.dataCategory;
   deletingNoteId.value = note.id;
@@ -191,7 +192,7 @@ useVisiblePolling(refreshVisible, 5_000);
 
   <el-drawer v-model="drawerOpen" title="订单详情" size="560px" class="workspace-overlay" modal-class="workspace-modal-shade">
     <template #header="{ titleId, titleClass }"><h2 :id="titleId" :class="[titleClass, 'workspace-overlay-heading']"><AppIcon name="file-text" />订单详情</h2></template>
-    <template v-if="selected"><div class="drawer-title-row"><div><h2>{{ selected.orderNo }}</h2></div><span :class="`order-state is-${selected.status}`">{{ orderStatusLabel[selected.status] }}</span><ParkingBadge :progress="selected.tripProgress" :now="now" /></div><p class="source-detail"><DataCategoryTag :category="selected.dataCategory" />{{ selected.categoryReason }}</p><el-descriptions :column="2" border class="detail-descriptions"><el-descriptions-item label="所属景区">{{ scenicName(selected.scenicAreaId) }}</el-descriptions-item><el-descriptions-item label="车辆">{{ selected.vehicleNo }}</el-descriptions-item><el-descriptions-item label="用户">{{ selected.userMasked }}</el-descriptions-item><el-descriptions-item label="金额">{{ money(selected.effectiveAmountCents) }}</el-descriptions-item><el-descriptions-item label="开始时间">{{ shanghaiTime(selected.startAt) }}</el-descriptions-item><el-descriptions-item label="结束时间">{{ shanghaiTime(selected.endAt) }}</el-descriptions-item><el-descriptions-item label="里程">{{ selected.distanceKm.toFixed(2) }} km</el-descriptions-item><el-descriptions-item label="累计停车">{{ totalParking(selected.tripProgress, now) }}</el-descriptions-item><el-descriptions-item label="时长">{{ selected.durationMinutes }} 分钟</el-descriptions-item></el-descriptions><div class="subsection"><div class="subsection-head"><h3><AppIcon name="message" />内部备注</h3><span class="muted-text">仅管理员可见</span></div><el-timeline v-if="selected.notes?.length" class="notes-timeline">
+    <template v-if="selected"><div class="drawer-title-row"><div><h2>{{ selected.orderNo }}</h2></div><span :class="`order-state is-${selected.status}`">{{ orderStatusLabel[selected.status] }}</span><ParkingBadge :progress="selected.tripProgress" :now="now" /></div><p class="source-detail"><DataCategoryTag :category="selected.dataCategory" />{{ selected.categoryReason }}</p><el-descriptions :column="2" border class="detail-descriptions"><el-descriptions-item label="所属景区">{{ scenicName(selected.scenicAreaId) }}</el-descriptions-item><el-descriptions-item label="车辆">{{ selected.vehicleNo }}</el-descriptions-item><el-descriptions-item label="用户">{{ selected.userMasked }}</el-descriptions-item><el-descriptions-item label="金额">{{ money(selected.effectiveAmountCents) }}</el-descriptions-item><el-descriptions-item label="开始时间">{{ shanghaiTime(selected.startAt) }}</el-descriptions-item><el-descriptions-item label="结束时间">{{ shanghaiTime(selected.endAt) }}</el-descriptions-item><el-descriptions-item label="里程">{{ selected.distanceKm.toFixed(2) }} km</el-descriptions-item><el-descriptions-item label="累计停车">{{ totalParking(selected.tripProgress, now) }}</el-descriptions-item><el-descriptions-item label="时长">{{ selected.durationMinutes }} 分钟</el-descriptions-item></el-descriptions><div v-if="!props.localReadOnly" class="subsection"><div class="subsection-head"><h3><AppIcon name="message" />内部备注</h3><span class="muted-text">仅管理员可见</span></div><el-timeline v-if="!props.localReadOnly && selected.notes?.length" class="notes-timeline">
           <el-timeline-item
             v-for="note in selected.notes"
             :key="note.id"
@@ -209,5 +210,5 @@ useVisiblePolling(refreshVisible, 5_000);
               >删除</el-button>
             </div>
           </el-timeline-item>
-        </el-timeline><el-empty v-else description="暂无内部备注" :image-size="72" /></div><div class="note-compose"><el-input v-model="noteText" type="textarea" :rows="3" maxlength="300" show-word-limit placeholder="追加一条内部备注，保存后不覆盖历史内容" /><el-button type="primary" :loading="savingNote" :disabled="Boolean(deletingNoteId)" @click="saveNote">追加备注</el-button></div></template></el-drawer>
+        </el-timeline><el-empty v-else description="暂无内部备注" :image-size="72" /></div><div v-if="!props.localReadOnly" class="note-compose"><el-input v-model="noteText" type="textarea" :rows="3" maxlength="300" show-word-limit placeholder="追加一条内部备注，保存后不覆盖历史内容" /><el-button type="primary" :loading="savingNote" :disabled="Boolean(deletingNoteId)" @click="saveNote">追加备注</el-button></div></template></el-drawer>
 </template>

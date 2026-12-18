@@ -1,0 +1,139 @@
+/* Shared desktop surfaces. Keep existing order/finance typography scoped to their tables. */
+:root {
+  --ink:#20252b; --muted:#626b75; --line:#e4e7eb; --paper:#fff; --wash:#f7f8fa;
+  --orange:#b54110; --bright:#ef5b24; --peach:#fff0e7; --green:#247650; --red:#b12f29;
+  --pad:clamp(16px,2.1vw,36px); --gap:16px; --inner:20px;
+  font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;
+  font-variant-numeric:tabular-nums;
+  font-size:14px; line-height:1.5; color:var(--ink); background:var(--wash);
+}
+* {box-sizing:border-box}
+html,body,#app {min-width:0;margin:0}
+body {background:var(--wash)}
+:where(.sim) :where(h1,h2,h3,p,dl,dd,ol,fieldset) {margin:0}
+:where(.sim) :where(button,input,select) {font:inherit; color:inherit; font-variant-numeric:tabular-nums}
+:where(.sim) button:where(:not([class*="el-"])) {cursor:pointer; border:0; background:none; padding:0}
+:where(.sim) button:disabled {cursor:not-allowed}
+.sim :is(button,select,input,summary,.geo-map):focus-visible {outline:3px solid #216c86;outline-offset:2px}
+.sim :is(button,input,select) {transition:background-color .14s,color .14s,border-color .14s}
+.sim small,.sim .muted,.map-type,.desk-foot {color:var(--muted);font-size:13px}
+.sim .warn {color:var(--red)}
+.sim .ok {color:var(--green)}
+.sim .app-icon {display:inline-block;flex:none;width:18px;height:18px;vertical-align:middle;stroke-width:1.9}
+.mast,.brand,.mast nav,.sim button.link,.sheet-heading,.sheet-heading h2,.indicator,.desk-foot,.sim-alert,.end-row,.transport {
+  display:flex; align-items:center;
+}
+.mast {min-height:70px;justify-content:space-between;padding:0 var(--pad);border-bottom:1px solid var(--line);background:var(--paper);gap:18px}
+.brand {gap:16px;white-space:nowrap}
+.brand img {width:102px;height:46px;object-fit:contain}
+.brand h1 {font-size:21px;line-height:1.4;font-weight:650;border-left:1px solid var(--line);padding-left:20px}
+.local-marker {color:#96400d;background:var(--peach);font-size:13px;font-weight:600;padding:4px 10px;border-radius:7px}
+.mast nav {gap:22px}
+.sim button.link {gap:7px;min-height:34px;color:#485360;font-weight:550;white-space:nowrap}
+.sim button.link:hover,.sim button.link[aria-pressed=true] {color:var(--orange)}
+.sim-alert {min-height:42px;padding:6px var(--pad);background:#fff1ec;gap:12px;color:#a23419;justify-content:center}
+.startup {padding:70px var(--pad);text-align:center}
+.desk {max-width:1960px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);padding:var(--gap) var(--pad)}
+.sheet {min-width:0;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:12px}
+.sheet-heading {padding:0 var(--inner);gap:12px;min-height:54px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.sheet-heading h2,.sim .op-toolbar strong {font-size:16px;font-weight:650;gap:8px}
+.sheet-heading h2 .app-icon {color:var(--orange);width:19px;height:19px}
+.sheet-heading>.link,.sheet-heading>.indicator,.sheet-heading>.map-type,.log .sheet-heading span,.sheet-heading .phase {margin-left:auto}
+.indicator {gap:7px;font-size:13px;font-weight:550;color:var(--green)}
+.indicator:before {content:'';width:7px;height:7px;background:currentColor;border-radius:50%}
+.desk-foot {justify-content:space-between;padding:0 4px;gap:8px;font-size:12px}
+.map-sheet {display:flex;flex-direction:column}
+.geo {position:relative;isolation:isolate;background:#f0f5f2;flex:1;min-height:300px;overflow:hidden}
+.geo-map {position:absolute;inset:0;width:100%;height:100%;user-select:none;touch-action:none;cursor:grab}
+.geo-map:active {cursor:grabbing}
+.geo-map.pick {cursor:crosshair}
+.sim .geo-map:focus-visible {outline-offset:-3px}
+.geo-node {fill:#465e58;font-size:12px;font-weight:650;paint-order:stroke fill;stroke:#f0f5f2;stroke-width:5px;stroke-linejoin:round}
+.car-marker {pointer-events:none;filter:drop-shadow(0 3px 3px #44360f21)}
+.geo-compass,.geo-tools,.geo-guide,.geo-legend,.geo-scale,.sim button.geo-off {position:absolute;font-size:12px}
+.geo-compass,.geo-legend,.geo-scale,.geo-guide {pointer-events:none;user-select:none}
+.geo-compass {top:14px;left:22px;color:#465f58;display:grid;justify-items:center;gap:3px}
+.geo-tools {display:grid;top:50%;transform:translateY(-50%);right:16px;background:white;border:1px solid #dde4e0;border-radius:9px;overflow:hidden;box-shadow:0 2px 8px #1f463410}
+.geo-tools button:not([class*="el-"]) {font-size:21px;width:36px;height:36px;display:grid;place-items:center;color:#30433b}
+.geo-tools button:not([class*="el-"]):hover {background:#edf2ef}
+.geo-tools button:not([class*="el-"]):disabled {color:#9faeaa;cursor:not-allowed}
+.geo-tools button:not([class*="el-"])+button {border-top:1px solid var(--line)}
+.geo-tools button:focus-visible {outline-offset:-3px}
+.geo-guide,.sim button.geo-off:not([class*="el-"]) {left:50%;transform:translateX(-50%);color:white;background:#214740;padding:7px 14px;border-radius:7px;white-space:nowrap}
+.geo-guide {top:12px}
+.sim button.geo-off {bottom:46px}
+.geo-scale {left:20px;bottom:16px;border-bottom:2px solid #49615b;text-align:center;color:#435953;white-space:nowrap}
+.geo-scale:before,.geo-scale:after {content:'';position:absolute;bottom:0;width:2px;height:5px;background:#49615b}
+.geo-scale:before {left:0}
+.geo-scale:after {right:0}
+.geo-legend,.geo-legend span {display:flex;align-items:center;gap:6px}
+.geo-legend {right:16px;bottom:12px;padding:6px 10px;background:#ffffffed;border:1px solid #e4eae6;gap:14px;border-radius:7px;color:#41504a}
+.geo-legend i {width:19px;border-top:3px solid #8eaba1}
+.geo-legend i.planned {border-top:3px dashed #df5a21}
+.geo-legend i.driven {border-color:#216c86}
+.telemetry,.fare-lines {display:grid;grid-template-columns:1fr 1fr .9fr 1.35fr;padding:18px 0;align-items:start}
+.telemetry {border-top:1px solid var(--line)}
+.telemetry>div,.fare-lines>div {padding:0 var(--inner);display:grid;gap:4px}
+.telemetry>div+div,.fare-lines>div+div {border-left:1px solid var(--line)}
+.telemetry dt,.fare-lines span {color:var(--muted);font-size:13px}
+.telemetry dd,.fare-lines strong {font-size:23px;font-weight:620;line-height:1.32;letter-spacing:-.02em;white-space:nowrap}
+.telemetry dd small {font-weight:450;letter-spacing:normal}
+.telemetry div:last-child dd {font-size:20px;line-height:1.53}
+.orderno {font-size:13px;color:#495561;overflow-wrap:anywhere}
+.phase {font-size:13px;font-weight:600;color:#54616a}
+.phase.active {color:#326b96}
+.phase.parked,.phase.stopping,.phase.waiting {color:#895509}
+.phase.completed {color:var(--green)}
+.fare-lines {grid-template-columns:1fr 1fr 1.2fr 1fr}
+.fare-lines div:last-child strong {color:var(--orange)}
+.fare-lines small {white-space:nowrap;font-size:12px}
+.fare-idle {display:grid;gap:5px;padding:26px var(--inner);color:var(--muted)}
+.fare-idle strong {color:var(--ink);font-weight:600;font-size:16px}
+.parking-log {margin:0 var(--inner);border-top:1px solid var(--line);font-size:13px;color:var(--muted);padding:11px 0}
+.parking-log summary {cursor:pointer;width:fit-content}
+.parking-log div {display:flex;gap:14px;flex-wrap:wrap;padding:8px 0}
+.log ol {list-style:none;display:grid;gap:8px;padding:14px var(--inner);font-size:13px}
+.log ol.expanded {max-height:340px;overflow:auto}
+.log li {display:grid;grid-template-columns:65px minmax(90px,auto) 1fr;gap:10px;align-items:baseline}
+.log li strong {font-weight:560}
+.log li time,.log li span {color:var(--muted)}
+.transport {gap:14px;flex-wrap:wrap;font-size:13px}
+@media (max-width:1280px),(max-height:780px){
+  :root {--pad:16px;--inner:16px;--gap:12px}
+  .mast {min-height:60px}
+  .brand img {width:88px;height:42px}
+  .brand h1 {font-size:19px}
+  .sheet-heading {min-height:46px;gap:10px}
+  .telemetry,.fare-lines {padding:12px 0}
+  .telemetry dd,.fare-lines strong {font-size:21px}
+  .telemetry div:last-child dd {font-size:18px}
+  .geo {min-height:262px}
+  .log ol {gap:5px}
+}
+@media(max-width:900px) {
+  .mast {padding:8px 14px;flex-wrap:wrap;gap:4px 12px}
+  .brand {gap:10px}
+  .brand h1 {font-size:17px;padding-left:10px}
+  .mast nav {gap:16px}
+  .sheet-heading {padding-block:10px;gap:8px}
+  .sheet-heading h2 {font-size:15px}
+  .telemetry dd {font-size:19px}
+  .desk-foot {flex-wrap:wrap}
+}
+@media(max-width:680px) {
+  :root {--pad:10px;--inner:12px;--gap:10px}
+  .telemetry,.fare-lines {grid-template-columns:1fr 1fr;gap:12px 0}
+  .telemetry>div:nth-child(3),.fare-lines>div:nth-child(3) {border-left:none}
+  .telemetry div:last-child dd {white-space:normal}
+  .telemetry dd small {font-size:12px}
+  .geo-legend {gap:7px;right:8px;padding:4px 6px}
+  .geo-legend i {width:11px}
+  .geo-tools {right:8px}
+  .geo-scale {bottom:12px;left:8px}
+  .map-type {display:none}
+  .log li {grid-template-columns:59px 1fr;gap:2px}
+  .log li span {grid-column:2}
+  .local-marker {font-size:12px}
+  .geo {min-height:340px}
+}
+@media (prefers-reduced-motion:reduce){.sim *, .sim *:before,.sim *:after {transition:none!important;animation:none!important}}

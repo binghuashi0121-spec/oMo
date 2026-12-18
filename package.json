@@ -1,5 +1,17 @@
 {
   "scripts": {
+    "park:open": "cd omo-admin-api && node_modules/.bin/tsx --tsconfig tsconfig.scripts.json scripts/park-pilot/start.cjs --open",
+    "park:local": "cd omo-admin-api && node_modules/.bin/tsx --tsconfig tsconfig.scripts.json scripts/park-pilot/start.cjs",
+    "park:stop": "node omo-admin-api/scripts/park-pilot/start.cjs --stop",
+    "park:verify": "cd omo-admin-api && node_modules/.bin/tsx --tsconfig tsconfig.scripts.json scripts/park-pilot/verify.cjs",
+    "park:demo": "cd omo-admin-api && node_modules/.bin/tsx --tsconfig tsconfig.scripts.json scripts/park-pilot/demo.ts",
+    "park:test": "cd omo-admin-api && node_modules/.bin/tsx --tsconfig tsconfig.scripts.json --test scripts/park-pilot/checks.ts",
+    "sim:desktop": "node scripts/desktop-simulator/start.js",
+    "sim:open": "node scripts/desktop-simulator/start.js --open",
+    "sim:stop": "node scripts/desktop-simulator/stop.js",
+    "sim:test": "node --test scripts/desktop-simulator/test/*.test.js",
+    "sim:build": "node scripts/desktop-simulator/build-web.js",
+    "sim:verify": "node scripts/desktop-simulator/test/verify.js",
     "admin:web:dev": "npm --prefix omo-admin-web run dev",
     "admin:web:build": "npm --prefix omo-admin-web run build",
     "admin:web:test": "npm --prefix omo-admin-web run test",

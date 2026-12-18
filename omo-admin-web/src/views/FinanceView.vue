@@ -20,9 +20,10 @@ import PageDataState from '@/components/PageDataState.vue';
 import AcceptanceCashLookup from '@/components/AcceptanceCashLookup.vue';
 import { cashStatus, refundReceiptStatus } from '@/utils/cash';
 
-function settlementStatus(value: unknown) { const row = value as Settlement; if (row.dataCategory === 'unverified' && row.paymentProvider !== 'wechat') return '支付依据待核实'; return ({demo_paid:'测试已支付',demo_pending:'测试待支付',demo_refunded:'测试退款',paid:'微信支付记录',pending_payment:'待付款'} as Record<string,string>)[row.paymentStatus] || '待核验'; }
+function settlementStatus(value: unknown) { const row = value as Settlement; if (props.localReadOnly && row.paymentProvider === 'demo') return '模拟结算'; if (row.dataCategory === 'unverified' && row.paymentProvider !== 'wechat') return '支付依据待核实'; return ({demo_paid:'测试已支付',demo_pending:'测试待支付',demo_refunded:'测试退款',paid:'微信支付记录',pending_payment:'待付款'} as Record<string,string>)[row.paymentStatus] || '待核验'; }
 
 use([LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
+const props = defineProps<{ localReadOnly?: boolean }>();
 const emit = defineEmits<{ ready: [] }>();
 const appStore = useAppStore();
 const requestState = useLatestRequest(300_000);
@@ -119,6 +120,7 @@ async function openSettlement(value: unknown) {
 }
 
 function startAdjustment() {
+  if (props.localReadOnly) return;
   form.type = 'credit';
   form.amountYuan = 0;
   form.reason = '';
@@ -126,6 +128,7 @@ function startAdjustment() {
 }
 
 async function submitAdjustment() {
+  if (props.localReadOnly) return;
   if (!selected.value || form.amountYuan <= 0 || form.reason.trim().length < 4) {
     ElMessage.warning('请填写有效金额和至少 4 个字的原因');
     return;
@@ -152,6 +155,7 @@ async function submitAdjustment() {
 }
 
 async function reverse(adjustment: FinancialAdjustment) {
+  if (props.localReadOnly) return;
   if (!selected.value || saving.value) return;
   const original = selected.value;
   saving.value = true;
@@ -217,7 +221,7 @@ useVisiblePolling(refreshVisible, 15_000);
 </script>
 
 <template>
-  <AcceptanceCashLookup v-if="appStore.dataCategory === 'all' || appStore.dataCategory === 'acceptance'" :scenic-area-id="appStore.selectedScenicAreaId" />
+  <AcceptanceCashLookup v-if="!props.localReadOnly && (appStore.dataCategory === 'all' || appStore.dataCategory === 'acceptance')" :scenic-area-id="appStore.selectedScenicAreaId" />
   <PageDataState
     :initial-loading="requestState.initialLoading.value"
     :has-data="requestState.hasData.value"
@@ -285,8 +289,8 @@ useVisiblePolling(refreshVisible, 15_000);
     </div>
   </PageDataState>
 
-  <el-drawer v-model="drawerOpen" title="结算与调账流水" size="600px" class="workspace-overlay" modal-class="workspace-modal-shade">
-    <template #header="{ titleId, titleClass }"><h2 :id="titleId" :class="[titleClass, 'workspace-overlay-heading']"><AppIcon name="receipt" />结算与调账流水</h2></template>
+  <el-drawer v-model="drawerOpen" :title="props.localReadOnly ? '模拟结算详情' : '结算与调账流水'" size="600px" class="workspace-overlay" modal-class="workspace-modal-shade">
+    <template #header="{ titleId, titleClass }"><h2 :id="titleId" :class="[titleClass, 'workspace-overlay-heading']"><AppIcon name="receipt" />{{ props.localReadOnly ? '模拟结算详情' : '结算与调账流水' }}</h2></template>
     <template v-if="selected">
       <div class="drawer-title-row"><div><p class="settlement-provider">{{ selected.paymentProvider === 'wechat' ? '微信关联结算' : '业务结算记录' }}</p><h2>{{ selected.orderNo }}</h2></div><el-tag type="info">{{ settlementStatus(selected) }}</el-tag></div>
       <p class="source-detail"><DataCategoryTag :category="selected.dataCategory" />{{ selected.categoryReason }}</p>
@@ -299,14 +303,14 @@ useVisiblePolling(refreshVisible, 15_000);
         <el-descriptions-item v-if="selected.simulationPaidCents !== undefined" label="模拟行程实付">{{ money(selected.simulationPaidCents) }}</el-descriptions-item>
       </el-descriptions>
       <div class="finance-equation"><div><span>原始金额</span><strong>{{ money(selected.originalAmountCents) }}</strong></div><b>+</b><div><span>调账净额</span><strong>{{ money(selected.adjustmentAmountCents) }}</strong></div><b>=</b><div class="result"><span>有效应收</span><strong>{{ money(selected.effectiveAmountCents) }}</strong></div></div>
-      <el-button type="primary" class="full-button" @click="startAdjustment"><AppIcon name="adjustment" />新增人工调账</el-button>
-      <div class="subsection"><div class="subsection-head"><h3><AppIcon name="clock" />不可变流水</h3><span class="muted-text">{{ selected.adjustments?.length || 0 }} 条</span></div>
+      <el-button v-if="!props.localReadOnly" type="primary" class="full-button" @click="startAdjustment"><AppIcon name="adjustment" />新增人工调账</el-button>
+      <div v-if="!props.localReadOnly" class="subsection"><div class="subsection-head"><h3><AppIcon name="clock" />不可变流水</h3><span class="muted-text">{{ selected.adjustments?.length || 0 }} 条</span></div>
         <el-timeline v-if="selected.adjustments?.length" class="adjustment-list"><el-timeline-item v-for="item in selected.adjustments" :key="item.id" :timestamp="`${item.createdBy} · ${shanghaiTime(item.createdAt)}`" :type="item.type === 'reversal' ? 'warning' : item.amountCents < 0 ? 'success' : 'primary'"><div class="adjustment-item"><div><strong>{{ item.type === 'reversal' ? '反向撤销' : item.type === 'credit' ? '减免调账' : '补收调账' }} · {{ money(item.amountCents) }}</strong><p>{{ item.reason }}</p></div><el-button v-if="item.type !== 'reversal' && !isReversed(item)" link type="danger" @click="reverse(item)">撤销</el-button><el-tag v-else-if="isReversed(item)" type="info" size="small">已撤销</el-tag></div></el-timeline-item></el-timeline>
         <el-empty v-else description="暂无调账流水" :image-size="76" />
       </div>
     </template>
   </el-drawer>
-  <el-dialog v-model="adjustOpen" title="新增人工调账" width="520px" class="workspace-overlay" modal-class="workspace-modal-shade">
+  <el-dialog v-if="!props.localReadOnly" v-model="adjustOpen" title="新增人工调账" width="520px" class="workspace-overlay" modal-class="workspace-modal-shade">
     <template #header="{ titleId, titleClass }"><h2 :id="titleId" :class="[titleClass, 'workspace-overlay-heading']"><AppIcon name="adjustment" />新增人工调账</h2></template>
     <el-alert title="只追加，不覆盖" description="确认后保留原始结算，并生成不可编辑、不可删除的新流水。" type="warning" :closable="false" show-icon />
     <el-form label-position="top" class="dialog-form"><el-form-item label="调账类型"><el-radio-group v-model="form.type"><el-radio-button value="credit">减免</el-radio-button><el-radio-button value="charge">补收</el-radio-button></el-radio-group></el-form-item><el-form-item label="金额（元）"><el-input-number v-model="form.amountYuan" :min="0" :precision="2" :step="1" controls-position="right" style="width:100%" /></el-form-item><el-form-item label="调账原因"><el-input v-model="form.reason" type="textarea" :rows="3" maxlength="160" show-word-limit /></el-form-item></el-form>

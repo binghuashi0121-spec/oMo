@@ -1,5 +1,7 @@
 # oMo 共享车平台
 
+在本机演练可选两种模式。[桌面模拟器](docs/desktop-vehicle-simulator.md)用 `npm run sim:open` 快速试跑单车行程。[Park 三端联调](docs/park-pilot.md)用 `npm run park:open` 验证场景存档、争车、离线还车和服务重启。两种模式均使用模拟结算。
+
 计费原始证据、离线复算、源码快照与发布记录流程见 [计费与发布整改（2026-10-15）](docs/billing-and-release-2026-10-15.md)。本地候选与线上部署分开记录；真实收费仍待供应方规则和实车验收。
 
 后续 Git 基线、依赖锁定和 staging 025 发布结果见 [发布准备与验收记录](docs/release-readiness-2026-10-15.md)。

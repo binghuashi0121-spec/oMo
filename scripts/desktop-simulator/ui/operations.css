@@ -1,0 +1,51 @@
+.omo-local-admin,.omo-local-admin body,.omo-local-admin #app {min-width:0}
+.operations .mast nav {min-height:inherit;gap:26px}
+.operations .mast .link {position:relative;height:100%;min-height:inherit}
+.operations .mast .link[aria-current] {color:var(--orange);font-weight:650}
+.operations .mast .link[aria-current]:after {content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--bright);border-radius:2px}
+.op-toolbar,.active-line {display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.op-toolbar {padding:4px 0}
+.op-toolbar>span:last-child {margin-left:auto;font-size:13px;color:var(--muted)}
+.op-layers {display:grid;grid-template-columns:minmax(0,1fr) clamp(412px,35%,500px);gap:var(--gap);min-height:clamp(556px,calc(100vh - 196px),860px)}
+.op-layers .op-rail {display:flex;flex-direction:column;gap:var(--gap)}
+.op-layers .log {flex:auto}
+.op-rail .fare-lines {grid-template-columns:1fr 1fr;gap:16px 0}
+.op-rail .fare-lines>div:nth-child(3) {border:0}
+.op-rail .fare-lines strong {font-size:22px}
+.op-rail .fare-lines>div {gap:2px}
+.op-rail .orderno {font-size:12px}
+.op-signal .transport {padding:14px var(--inner)}
+.op-signal p {padding:10px var(--inner);font-size:13px}
+.op-pages {min-width:0}
+.active-line {margin-bottom:12px;gap:12px;color:var(--muted)}
+.active-line strong {color:var(--ink);font-weight:560}
+.active-line button.link {color:var(--orange)}
+.op-pages .el-table {table-layout:fixed}
+.op-pages .panel,.op-pages .page-data-state,.op-pages .page-stack {min-width:0}
+.op-pages .page-stack {grid-template-columns:minmax(0,1fr)}
+.op-pages .panel {overflow-x:auto}
+.op-pages .panel-toolbar,.op-pages .pagination-row,.op-pages .toolbar-controls {flex-wrap:wrap}
+.op-pages .panel-toolbar {gap:12px;padding-block:12px}
+.op-pages .category-breakdown {min-width:660px}
+.op-pages .data-table .cell {overflow-wrap:anywhere;word-break:break-word}
+.op-pages .order-table .el-table__row td:nth-child(2) .cell {font-size:12px}
+@media(max-width:1160px) {
+  .op-layers {grid-template-columns:minmax(0,1fr) 385px}
+  .op-layers .telemetry {grid-template-columns:1fr 1fr;gap:12px}
+  .op-layers .telemetry div:nth-child(3) {border:0}
+}
+@media(max-width:920px) {
+  .op-layers {grid-template-columns:minmax(0,1fr)}
+  .op-layers .geo {min-height:350px}
+  .op-toolbar {gap:6px 12px}
+  .op-toolbar>span:last-child {margin-left:0}
+  .operations .mast nav {min-height:40px}
+  .op-pages .metric-strip,.op-pages .finance-analysis-grid {grid-template-columns:1fr 1fr}
+}
+@media(max-width:680px) {
+  .operations .mast nav {gap:14px}
+  .operations .mast .link {font-size:13px;gap:4px}
+  .op-pages .metric-strip,.op-pages .finance-analysis-grid {grid-template-columns:1fr}
+}
+.operations .mast nav:has(#tab-evidence){flex-wrap:wrap;gap:8px 18px}
+.phase.return_pending {color:#9e340a}

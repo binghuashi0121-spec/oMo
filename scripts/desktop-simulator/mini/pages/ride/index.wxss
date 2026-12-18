@@ -1,0 +1,37 @@
+page{background:#f7f8fa;color:#20252b;font-family:-apple-system,"PingFang SC",sans-serif;font-size:28rpx}
+.wrap{padding:30rpx 36rpx 64rpx}
+.row,.brand,.vehicle{display:flex;align-items:center;justify-content:space-between;gap:12rpx}
+.logo{width:128rpx;height:52rpx}
+.brand,.hint,.message,.order,.sub,.location{color:#626b75;font-size:25rpx;line-height:1.65}
+.headline{margin:32rpx 0 4rpx}
+.title{font-size:44rpx;font-weight:700}
+.badge{font-size:24rpx;color:#9b421d;background:#ffeadb;padding:8rpx 16rpx;border-radius:12rpx}
+.order{word-break:break-all}
+.vehicle{margin-top:12rpx;min-height:185rpx}
+.car{height:194rpx;width:225rpx}
+.name,.section{font-size:32rpx;font-weight:650}
+.plate{margin:10rpx 0 4rpx;font-size:28rpx;color:#384452}
+.location{margin-top:-18rpx;font-size:23rpx}
+.wrap button.map-link{width:auto;height:88rpx;line-height:88rpx;font-size:25rpx;color:#9e340a;background:transparent;margin:0;padding:0 6rpx}
+.rider-route{padding:8rpx 16rpx 18rpx;background:#edf4f0;color:#3a6253;border-radius:20rpx;font-size:23rpx;text-align:center}
+#route-canvas{display:block;width:100%;height:270rpx}
+.panel{margin-top:26rpx;padding:28rpx 28rpx 32rpx;border-radius:24rpx;background:white}
+.panel .row{padding:12rpx 0}
+.input{margin:26rpx 0 8rpx;border-bottom:2rpx solid #ebedf0}
+.input input{height:76rpx;flex:1;min-width:0;font-size:29rpx}
+.section{margin-bottom:16rpx}
+button,.wrap button{margin:16rpx 0 0;padding:0 18rpx;width:100%;max-width:none;height:92rpx;line-height:92rpx;border-radius:18rpx;font-size:30rpx;font-weight:600}
+button::after{border:0}
+.wrap .primary{background:#bc4211;color:white}
+.wrap .secondary,.wrap .fill{background:#fff1e8;color:#9e340a}
+.wrap .fill{margin:0;width:166rpx;height:84rpx;line-height:84rpx;font-size:26rpx}
+.wrap button[disabled]{color:#78808a;background:#edf0f3}
+.hint{padding:16rpx 0 12rpx}
+.total{font-weight:650;margin-bottom:12rpx}
+#total{font-size:52rpx;color:#b64111}
+.actual{margin-top:16rpx;border-top:2rpx solid #edf0f3;font-weight:650}
+.error{color:#aa3121;margin-top:18rpx;line-height:1.55;padding:18rpx;background:#fff0ec;border-radius:16rpx}
+.accepted{padding:20rpx 24rpx;margin-top:20rpx;border-radius:16rpx;background:#e6f5ee;color:#18563a;line-height:1.6;font-size:25rpx}
+.accepted .section{margin-bottom:6rpx;font-size:30rpx}
+.shade{position:fixed;inset:0;background:rgba(28,35,44,.42);display:flex;align-items:flex-end;z-index:10}
+.sheet{box-sizing:border-box;width:100%;background:#fff;padding:48rpx 40rpx 64rpx;border-radius:32rpx 32rpx 0 0}
