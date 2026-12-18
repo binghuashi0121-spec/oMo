@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="880" viewBox="0 0 1280 880" role="img" aria-labelledby="title description">
+  <title id="title">鸥眸景区共享车 · 代码仓库结构图</title>
+  <desc id="description">四个应用目录为微信小程序、运营 Web、管理 API 与 MQTT Bridge。下方为工具、部署和文档目录，以及三个独立的演练和服务入口。连线仅表示目录归属。</desc>
+  <style>
+    text {font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif; fill:#112e40}
+    .mono {font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+    .label {font-size:16px;fill:#506777}
+    .title {font-size:25px;font-weight:700}
+    .path {font-size:18px;font-weight:600}
+    .file {font-size:16px;fill:#27435a}
+    .white {fill:#fff}
+    .group {font-weight:700;font-size:18px}
+    .line {fill:none;stroke:#a8bbc6;stroke-width:2}
+    .card {fill:#fff;stroke:#d8e2e7;stroke-width:1.5}
+    .small {font-size:15px}
+  </style>
+  <rect width="1280" height="880" rx="20" fill="#f3f7f9"/>
+  <rect x="36" y="32" width="90" height="48" rx="14" fill="#112e40"/>
+  <text x="81" y="65" font-size="26" font-weight="700" text-anchor="middle" class="white">oMo</text>
+  <text x="145" y="65" font-size="29" font-weight="700">鸥眸景区共享车 · 仓库结构</text>
+  <text x="1244" y="61" class="label" text-anchor="end">按目录归属分组　·　下方列出本机命令</text>
+  <path d="M640 139V154M181 174V154H1099V174M487 154V174M793 154V174" class="line"/>
+  <rect x="540" y="95" width="200" height="45" rx="12" fill="#17374a"/>
+  <text x="640" y="124" font-size="19" font-weight="600" text-anchor="middle" class="white">oMo / 根目录</text>
+  <text x="36" y="130" class="group">01　四个应用目录</text>
+    <g transform="translate(36,174)">
+    <rect width="290" height="260" rx="16" class="card"/>
+    <rect x="18" y="21" width="6" height="25" rx="3" fill="#00766b"/>
+    <text x="35" y="42" class="title">微信小程序</text>
+    <text x="18" y="74" class="mono path" style="fill:#00766b">omo-mini-program/</text>
+    <text x="18" y="104" class="label">入口　<tspan class="mono file">app.js</tspan></text>
+    <path d="M18 119H272" stroke="#dae4e9"/>
+    <text x="18" y="141" class="mono file">pages/</text>
+    <text x="18" y="160" class="label small">首页、扫码、行程</text>
+    <text x="18" y="184" class="mono file">cloudfunctions/</text>
+    <text x="18" y="203" class="label small">微信登录与云函数</text>
+    <text x="18" y="227" class="mono file">utils/</text>
+    <text x="18" y="246" class="label small">计费与接口调用</text>
+  </g>
+  <g transform="translate(342,174)">
+    <rect width="290" height="260" rx="16" class="card"/>
+    <rect x="18" y="21" width="6" height="25" rx="3" fill="#2459ac"/>
+    <text x="35" y="42" class="title">运营 Web</text>
+    <text x="18" y="74" class="mono path" style="fill:#2459ac">omo-admin-web/</text>
+    <text x="18" y="104" class="label">入口　<tspan class="mono file">src/main.ts</tspan></text>
+    <path d="M18 119H272" stroke="#dae4e9"/>
+    <text x="18" y="141" class="mono file">src/views/</text>
+    <text x="18" y="160" class="label small">订单、地图、财务</text>
+    <text x="18" y="184" class="mono file">src/api/</text>
+    <text x="18" y="203" class="label small">请求与接口契约</text>
+    <text x="18" y="227" class="mono file">src/router/</text>
+    <text x="18" y="246" class="label small">路由与登录检查</text>
+  </g>
+  <g transform="translate(648,174)">
+    <rect width="290" height="260" rx="16" class="card"/>
+    <rect x="18" y="21" width="6" height="25" rx="3" fill="#6745a1"/>
+    <text x="35" y="42" class="title">管理 API</text>
+    <text x="18" y="74" class="mono path" style="fill:#6745a1">omo-admin-api/</text>
+    <text x="18" y="104" class="label">入口　<tspan class="mono file">src/main.ts</tspan></text>
+    <path d="M18 119H272" stroke="#dae4e9"/>
+    <text x="18" y="141" class="mono file">src/business/</text>
+    <text x="18" y="160" class="label small">管理业务接口</text>
+    <text x="18" y="184" class="mono file">src/database/</text>
+    <text x="18" y="203" class="label small">查单与数据读写</text>
+    <text x="18" y="227" class="mono file">src/park/</text>
+    <text x="18" y="246" class="label small">独立服务，待部署</text>
+  </g>
+  <g transform="translate(954,174)">
+    <rect width="290" height="260" rx="16" class="card"/>
+    <rect x="18" y="21" width="6" height="25" rx="3" fill="#a05519"/>
+    <text x="35" y="42" class="title">车辆通信</text>
+    <text x="18" y="74" class="mono path" style="fill:#a05519">omo-mqtt-bridge/</text>
+    <text x="18" y="104" class="label">入口　<tspan class="mono file">app.js</tspan></text>
+    <path d="M18 119H272" stroke="#dae4e9"/>
+    <text x="18" y="141" class="mono file">tripGateway.js</text>
+    <text x="18" y="160" class="label small">行程与车辆指令</text>
+    <text x="18" y="184" class="mono file">paymentService.js</text>
+    <text x="18" y="203" class="label small">租赁支付与退款</text>
+    <text x="18" y="227" class="mono file">vehicleSimulatorCore.js</text>
+    <text x="18" y="246" class="label small">模拟车辆内核</text>
+  </g>
+  <text x="36" y="474" class="group">02　三个共用目录</text>
+    <g transform="translate(36,495)">
+    <rect width="392" height="122" rx="14" class="card"/>
+    <text x="19" y="34" class="mono path">scripts/</text>
+    <text x="373" y="34" class="group" text-anchor="end">开发工具</text>
+    <text x="19" y="70" class="label">模拟器、云端预览、迁移、账单核对</text>
+    <text x="19" y="98" class="label">服务器准备、恢复演练、发布检查</text>
+  </g>
+  <g transform="translate(444,495)">
+    <rect width="392" height="122" rx="14" class="card"/>
+    <text x="19" y="34" class="mono path">deploy/</text>
+    <text x="373" y="34" class="group" text-anchor="end">可部署源码与配置</text>
+    <text x="19" y="70" class="label">模拟订单、扫码行程、独立支付服务</text>
+    <text x="19" y="98" class="label">管理端模板、健康检查、环境清单</text>
+  </g>
+  <g transform="translate(852,495)">
+    <rect width="392" height="122" rx="14" class="card"/>
+    <text x="19" y="34" class="mono path">docs/</text>
+    <text x="373" y="34" class="group" text-anchor="end">项目文档</text>
+    <text x="19" y="70" class="label">开发进度、三端手册、服务端设计</text>
+    <text x="19" y="98" class="label">测试证据、历史专题与交接记录</text>
+  </g>
+  <text x="36" y="657" class="group">03　模拟用车要改哪里？</text>
+  <rect x="36" y="678" width="1208" height="151" rx="16" fill="#133347"/>
+    <g transform="translate(0,678)">
+
+    <text x="59" y="32" class="group white">桌面单车</text>
+    <text x="217" y="32" class="mono file" style="fill:#c6eeea">scripts/desktop-simulator/</text>
+    <text x="662" y="32" class="mono file white">npm run sim:open</text>
+    <text x="955" y="32" class="white" font-size="17">本机单车、模拟计费</text>
+  </g>
+  <g transform="translate(0,728)">
+    <path d="M60 0H1220" stroke="#355368"/>
+    <text x="59" y="32" class="group white">Park 三端</text>
+    <text x="217" y="32" class="mono file" style="fill:#c6eeea">omo-admin-api/scripts/park-pilot/</text>
+    <text x="662" y="32" class="mono file white">npm run park:open</text>
+    <text x="955" y="32" class="white" font-size="17">本机 SQLite，支持重启恢复</text>
+  </g>
+  <g transform="translate(0,778)">
+    <path d="M60 0H1220" stroke="#355368"/>
+    <text x="59" y="32" class="group white">Park 服务</text>
+    <text x="217" y="32" class="mono file" style="fill:#c6eeea">omo-admin-api/src/park/</text>
+    <text x="662" y="32" class="mono file white">npm run server:check</text>
+    <text x="955" y="32" class="white" font-size="17">离线验证，未接入管理 API</text>
+  </g>
+  <text x="36" y="860" class="label small">根目录还放有 package.json、README.md、总的计划.md、产品与设计说明、Python 工具和编辑器配置。</text>
+</svg>

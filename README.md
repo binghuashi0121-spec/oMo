@@ -1,5 +1,9 @@
 # oMo 共享车平台
 
+[仓库结构与功能索引](docs/repository-map.md) · [开发总计划](总的计划.md) · [验收记录](docs/development-progress-plan.md) · [服务器专项](docs/server-architecture-plan.md)
+
+[![oMo 仓库结构图](docs/repository-map.svg)](docs/repository-map.md)
+
 在本机演练可选两种模式。[桌面模拟器](docs/desktop-vehicle-simulator.md)用 `npm run sim:open` 快速试跑单车行程。[Park 三端联调](docs/park-pilot.md)用 `npm run park:open` 验证场景存档、争车、离线还车和服务重启。两种模式均使用模拟结算。
 
 计费原始证据、离线复算、源码快照与发布记录流程见 [计费与发布整改（2026-10-15）](docs/billing-and-release-2026-10-15.md)。本地候选与线上部署分开记录；真实收费仍待供应方规则和实车验收。
@@ -15,21 +19,15 @@
 - `omo-admin-api/`：NestJS 管理 API
 - `omo-mqtt-bridge/`：MQTT 到 CloudBase 的桥接服务
 
-当前联调重点流程为：
+普通小程序保留以下用车流程，扫码演练与独立收银台使用各自的预览入口。
 
 `shouye2 -> jiaochejiemian -> querenyongche1 -> zhifu -> dengdaiquche -> jinhangzhong -> mingxi`
 
-## 目录结构
+## 快速定位
 
-- `omo-mini-program/pages/`：小程序页面
-- `omo-mini-program/components/`：小程序组件
-- `omo-mini-program/cloudfunctions/`：云函数
-- `omo-mini-program/database_import/`：云数据库初始化/导入数据
-- `omo-mqtt-bridge/`：MQTT 到 CloudBase 的桥接服务
-- `omo-admin-web/`：Vue 3 桌面端运营管理台
-- `omo-admin-api/`：NestJS 管理 API
-- `docs/admin-system.md`：后台本地运行、迁移、部署与验收说明
-- `scripts/`：本地检查、启动、辅助脚本
+- 改首页、微信登录、扫码行程和财务页面时，先看[功能对应的源文件](docs/repository-map.md#按要改的功能找代码)。
+- 看到不同的订单时，核对[预览入口与数据来源](docs/repository-map.md#五种容易混淆的入口)。管理 API 默认用内存，本机 Park 用 SQLite，新 AppID 专项预览使用目标 CloudBase。
+- 服务器准备请查看[独立 Park 服务](docs/park-server-foundation.md)和[原站保护与恢复](docs/server-preflight-and-recovery.md)。运行检查不会部署服务器。
 
 ## 开发备注
 
