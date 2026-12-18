@@ -1,0 +1,26 @@
+# Inactive template. Retain the existing website and its default servers.
+# Activate only after independent TLS, DNS, hostname and access-list review.
+server {
+    listen 443 ssl;
+    server_name api-test.example.invalid;
+    ssl_certificate     __REVIEWED_CERT_CHAIN_PATH__;
+    ssl_certificate_key __REVIEWED_KEY_PATH__;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    access_log off;
+    if ($ssl_server_name != api-test.example.invalid) { return 421; }
+    if ($host != api-test.example.invalid) { return 421; }
+    location = /healthz {
+        # Insert only approved source addresses above deny all.
+        deny all;
+        limit_except GET { deny all; }
+        proxy_pass_request_body off;
+        proxy_pass_request_headers off;
+        proxy_set_header Host 127.0.0.1;
+        proxy_set_header Content-Length "";
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 3s;
+        proxy_pass http://127.0.0.1:18100/healthz;
+    }
+    location / { return 404; }
+}

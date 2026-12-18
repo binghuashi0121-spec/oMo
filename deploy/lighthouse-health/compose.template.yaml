@@ -1,0 +1,31 @@
+# Not auto-discovered. Start only after site recovery verification and approval.
+name: omo-test-probe
+services:
+  health:
+    image: "omo-health:${OMO_PROBE_RELEASE:?reviewed local release required}"
+    pull_policy: never
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:18100:8080"]
+    networks: [probe]
+    restart: unless-stopped
+    stop_grace_period: 10s
+    cpus: 0.25
+    mem_limit: 128m
+    pids_limit: 32
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "2"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz',{redirect:'error'}).then(async r=>{if(r.status!==200||(await r.json()).ok!==true)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+networks:
+  probe:
+    internal: true
